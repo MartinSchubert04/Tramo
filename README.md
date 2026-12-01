@@ -14,12 +14,10 @@ Find the cheapest way to make a trip, from the phone. Just the flight, flight + 
 stay; to a city or to anywhere; on exact dates, inside a range, or any time in the next 1 to 24
 months. Filter however you want and book on the airline's own site.
 
-It looks like Neovim (Ethereon's theme): a winbar with the screen's path, the statusline as the
-tab bar, results as a buffer with line numbers, the search summarised as a command:
-
-```
-:trip BUE MAD --rt --next 12m --nights 5-15 --adults 2
-```
+In Spanish, with Ethereon's Neovim colors and font: the search is a plain travel-app form (from,
+to, when, travellers, one big button), and results read like a Neovim buffer with line numbers and
+the statusline as the tab bar. Type a country ("inglaterra", "españa", "eeuu") in the destination
+and it lists that country's airports.
 
 ## What it does
 

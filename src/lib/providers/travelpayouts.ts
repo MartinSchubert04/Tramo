@@ -91,6 +91,6 @@ export async function tpMonth(token: string, q: TpMonth, travellers: number): Pr
   const body = await http<TpResponse>("travelpayouts", tpPath(q), {
     headers: { "X-Access-Token": token, Accept: "application/json" },
   });
-  if (body.success === false) throw new Error(body.error ?? "Aviasales returned an error");
+  if (body.success === false) throw new Error(body.error ?? "Aviasales devolvió un error");
   return parseTp(body, travellers);
 }

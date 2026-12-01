@@ -46,28 +46,28 @@ export interface Sources {
 
 /** Los sitios argentinos: si necesitan el WebView del APK y que dan. */
 export const SITES: { id: SiteId; name: string; browser: boolean; url: string; gives: string }[] = [
-  { id: "turismocity", name: "Turismo City", browser: true, url: "https://www.turismocity.com.ar/", gives: "Calendar: the cheapest fares Argentine agencies and airlines sell, per day, months ahead" },
-  { id: "aerolineas", name: "Aerolíneas Argentinas", browser: true, url: "https://www.aerolineas.com.ar/", gives: "The airline's own fares for every day of the month, final price in pesos" },
-  { id: "jetsmart", name: "JetSMART", browser: false, url: "https://jetsmart.com/ar/es/", gives: "Its fare calendar, final price with taxes" },
-  { id: "despegar", name: "Despegar", browser: true, url: "https://www.despegar.com.ar/", gives: "Exact dates: what Despegar sells, final price" },
-  { id: "almundo", name: "Almundo", browser: false, url: "https://almundo.com.ar/", gives: "Exact dates: what Almundo sells, final price" },
+  { id: "turismocity", name: "Turismo City", browser: true, url: "https://www.turismocity.com.ar/", gives: "Calendario: lo más barato que venden las agencias y aerolíneas del país, día por día y con meses de anticipación" },
+  { id: "aerolineas", name: "Aerolíneas Argentinas", browser: true, url: "https://www.aerolineas.com.ar/", gives: "Las tarifas de la aerolínea para cada día del mes, precio final en pesos" },
+  { id: "jetsmart", name: "JetSMART", browser: false, url: "https://jetsmart.com/ar/es/", gives: "Su calendario de tarifas, con impuestos" },
+  { id: "despegar", name: "Despegar", browser: true, url: "https://www.despegar.com.ar/", gives: "Fechas exactas: lo que vende Despegar, precio final" },
+  { id: "almundo", name: "Almundo", browser: false, url: "https://almundo.com.ar/", gives: "Fechas exactas: lo que vende Almundo, precio final" },
 ];
 
 export const siteName = (id: SourceId) => SITES.find((s) => s.id === id)?.name ?? SOURCE_NAME[id] ?? id;
 
-const SOURCE_NAME: Partial<Record<SourceId, string>> = { duffel: "Duffel", travelpayouts: "Aviasales", liteapi: "LiteAPI", demo: "Demo data" };
+const SOURCE_NAME: Partial<Record<SourceId, string>> = { duffel: "Duffel", travelpayouts: "Aviasales", liteapi: "LiteAPI", demo: "Datos de ejemplo" };
 
 /** De donde sale un precio, para el detalle. */
 export const SOURCE_LABEL: Record<SourceId, string> = {
-  turismocity: "Fare seen on Turismo City (Argentine agencies and airlines)",
-  aerolineas: "Aerolíneas Argentinas' own fare, final price",
-  jetsmart: "JetSMART's fare calendar, with taxes",
-  despegar: "Despegar, final price",
-  almundo: "Almundo, final price",
-  duffel: "Airline fare, live (Duffel)",
-  travelpayouts: "Recent fare seen in the last days (Aviasales data)",
-  liteapi: "Hotel rate (LiteAPI)",
-  demo: "Demo data",
+  turismocity: "Tarifa vista en Turismo City (agencias y aerolíneas del país)",
+  aerolineas: "Tarifa de Aerolíneas Argentinas, precio final",
+  jetsmart: "Calendario de tarifas de JetSMART, con impuestos",
+  despegar: "Despegar, precio final",
+  almundo: "Almundo, precio final",
+  duffel: "Tarifa de la aerolínea en el momento (Duffel)",
+  travelpayouts: "Tarifa vista en los últimos días (datos de Aviasales)",
+  liteapi: "Tarifa del hotel (LiteAPI)",
+  demo: "Datos de ejemplo",
 };
 
 /** Si un sitio se puede usar aca: prendido y, si necesita navegador, dentro del APK. */
@@ -199,7 +199,7 @@ function flightTasks(q: Query, providers: FlightProvider[], onSale: string[], cu
     // Sin calendario: unas pocas fechas repartidas en el rango, con las fuentes de fechas exactas.
     const pairs = samplePairs(q, 6, now).filter(([d]) => d <= addDays(now, 330));
     for (const p of providers) for (const [d, r] of pairs) tasks.push({ p, what: `${siteName(p.id)} ${d}`, run: async () => (await p.exact!(exactQuery(q, d, r, currency))).slice(0, 5) });
-    notes.push(`Checked ${pairs.length} sample dates. Turn on a calendar site (Turismo City, Aerolíneas, JetSMART) to scan every day.`);
+    notes.push(`Se probaron ${pairs.length} fechas sueltas. Prendé un sitio con calendario (Turismo City, Aerolíneas, JetSMART) para ver todos los días.`);
   }
   return tasks;
 }
@@ -232,7 +232,7 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
   try {
     table = await src.rates();
   } catch {
-    result.notes.push("Couldn't get exchange rates: prices stay in each source's currency.");
+    result.notes.push("No se pudieron traer las cotizaciones: los precios quedan en la moneda de cada sitio.");
   }
 
   const { onSale, later } = scanMonths(q, now);
@@ -242,7 +242,7 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
   if (needsFlight(q)) {
     const providers = src.flights.filter((p) => q.destination || p.anywhere);
     if (!providers.length) {
-      result.errors.push(q.destination ? "No flight source is on: turn on a site in Settings." : "Searching anywhere needs an Aviasales key (Settings → APIs).");
+      result.errors.push(q.destination ? "No hay ningún sitio de vuelos prendido: prendé uno en Ajustes." : "Para buscar a cualquier lado hace falta la clave de Aviasales (Ajustes → APIs).");
     }
     const tasks = flightTasks(q, providers, onSale, currency, now, result.notes);
     const byProvider = new Map<FlightProvider, Task[]>();
@@ -258,7 +258,7 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
             fail(t.what, e);
             return [];
           } finally {
-            onProgress(++done, tasks.length, byProvider.size > 1 ? `Searching ${byProvider.size} sites` : `Searching ${siteName(list[0].p.id)}`);
+            onProgress(++done, tasks.length, byProvider.size > 1 ? `Buscando en ${byProvider.size} sitios` : `Buscando en ${siteName(list[0].p.id)}`);
           }
         }),
       ),
@@ -272,8 +272,8 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
   // ---------- estadias ----------
   if (needsStay(q)) {
     if (!src.stays) {
-      if (q.kind === "stay") result.errors.push("Add a LiteAPI key in Settings to search stays.");
-      else result.notes.push("Stays not priced: add a LiteAPI key in Settings. Showing flights only.");
+      if (q.kind === "stay") result.errors.push("Para buscar estadías hace falta la clave de LiteAPI (Ajustes → APIs).");
+      else result.notes.push("Sin precios de estadía: hace falta la clave de LiteAPI (Ajustes → APIs). Se muestran solo los vuelos.");
     } else {
       const wanted: { dest: string; checkin: string; checkout: string }[] = [];
       if (q.kind === "stay") {
@@ -304,14 +304,14 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
           );
           result.stays[stayKey(w.dest, w.checkin, w.checkout)] = list.map((s) => inCurrency(s, currency, table));
         } catch (e) {
-          fail(`Stays in ${w.dest} ${w.checkin}`, e);
+          fail(`Estadías en ${w.dest} ${w.checkin}`, e);
         } finally {
-          onProgress(++done, wanted.length, "Pricing stays");
+          onProgress(++done, wanted.length, "Cotizando estadías");
         }
       });
       result.staysPriced = true;
       if (q.kind === "flight+stay" && wanted.length >= STAY_CANDIDATES) {
-        result.notes.push(`Stays priced for the ${STAY_CANDIDATES} cheapest flights with different dates. Narrow the dates or add filters to see others.`);
+        result.notes.push(`Estadías cotizadas para los ${STAY_CANDIDATES} vuelos más baratos con fechas distintas. Acotá las fechas o usá filtros para ver otros.`);
       }
     }
   }
@@ -320,7 +320,7 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
   if (needsFlight(q) && later.length) {
     result.estimates = seasonalEstimates(q, combine(result, q, q.filters), later);
     if (result.estimates.length) {
-      result.notes.push("Months more than ~11 months out aren't on sale yet: they show a seasonal estimate from the same month a year earlier.");
+      result.notes.push("Los meses a más de ~11 meses todavía no están a la venta: se muestra una estimación con el mismo mes un año antes.");
     }
   }
 

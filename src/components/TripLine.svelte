@@ -4,14 +4,14 @@
   import { day, duration, money, stops } from "../lib/format";
   import type { SourceId, Trip } from "../lib/types";
 
-  const TAG: Partial<Record<SourceId, string>> = { turismocity: "turismocity", aerolineas: "aerolineas", jetsmart: "jetsmart", despegar: "despegar", almundo: "almundo", duffel: "live", travelpayouts: "recent", liteapi: "hotel" };
+  const TAG: Partial<Record<SourceId, string>> = { turismocity: "turismocity", aerolineas: "aerolineas", jetsmart: "jetsmart", despegar: "despegar", almundo: "almundo", duffel: "en vivo", travelpayouts: "reciente", liteapi: "hotel" };
 
   let { trip, n, best = false, onopen }: { trip: Trip; n: number; best?: boolean; onopen: () => void } = $props();
 
   const f = $derived(trip.flight);
   // De donde sale el precio: estimacion, demo, o el sitio (verde si es lo que vende ahora).
   const src = $derived((f ?? trip.stay)?.source ?? "demo");
-  const tag = $derived(trip.estimate ? ["est", "warn"] : src === "demo" ? ["demo", "dim"] : [TAG[src] ?? src, f && !f.live ? "muted" : "ok"]);
+  const tag = $derived(trip.estimate ? ["estimado", "warn"] : src === "demo" ? ["ejemplo", "dim"] : [TAG[src] ?? src, f && !f.live ? "muted" : "ok"]);
 </script>
 
 <button class="line trip" class:cur={best} onclick={onopen}>
@@ -22,10 +22,10 @@
       {" "}<span class="tag {tag[1]}">[{tag[0]}]</span>
     </span>
     <span class="sub">
-      {day(trip.depart)}{#if trip.ret}<span class="op">{" → "}</span>{day(trip.ret)}{/if}{#if trip.nights != null}<span class="dim">{` · ${trip.nights}n`}</span>{/if}
+      {day(trip.depart)}{#if trip.ret}<span class="op">{" → "}</span>{day(trip.ret)}{/if}{#if trip.nights != null}<span class="dim">{` · ${trip.nights} n`}</span>{/if}
     </span>
     {#if f}
-      <span class="sub"><span class="k">{f.airlineName}</span>{` · ${stops(f.stops)}`}{#if f.returnStops != null && f.returnStops !== f.stops}{`/${stops(f.returnStops)}`}{/if}{#if f.minutes}{` · ${duration(f.minutes)}`}{/if}</span>
+      <span class="sub"><span class="k">{f.airlineName}</span>{` · ${stops(f.stops)}`}{#if f.returnStops != null && f.returnStops !== f.stops}{` / ${stops(f.returnStops)}`}{/if}{#if f.minutes}{` · ${duration(f.minutes)}`}{/if}</span>
     {/if}
     {#if trip.stay && f}
       <span class="sub"><span class="s">{trip.stay.name}</span> <span class="n">{"★".repeat(trip.stay.stars)}</span></span>

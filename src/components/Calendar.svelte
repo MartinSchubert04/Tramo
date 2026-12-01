@@ -32,18 +32,18 @@
 </script>
 
 <div class="legend dim">
-  <span><i class="sw cheap"></i>cheap</span>
-  <span><i class="sw mid"></i>mid</span>
-  <span><i class="sw pricey"></i>pricey</span>
+  <span><i class="sw cheap"></i>barato</span>
+  <span><i class="sw mid"></i>medio</span>
+  <span><i class="sw pricey"></i>caro</span>
   <span class="grow"></span>
-  <span>★ cheapest</span>
+  <span>★ el más barato</span>
 </div>
 
 {#each months as m (m)}
   <section class="month">
     <h3><span class="kw">{monthName(m)}</span></h3>
     <div class="grid">
-      {#each ["M", "T", "W", "T", "F", "S", "S"] as d, i (i)}<span class="wd dim">{d}</span>{/each}
+      {#each ["L", "M", "M", "J", "V", "S", "D"] as d, i (i)}<span class="wd dim">{d}</span>{/each}
       {#each cells(m) as date, i (i)}
         {#if !date}
           <span></span>

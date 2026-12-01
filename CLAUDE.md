@@ -94,8 +94,9 @@ src/lib/                  logic without UI (tested with vitest)
                           (live offers), liteapi.ts (hotels); demo.ts (made-up data)
   filters.ts              filters and sorting, applied after searching (no refetch)
   dates.ts                YYYY-MM-DD in UTC, months to scan, the ~330-day sale limit
-  query.ts                defaults, validation, the ":trip EZE MAD ..." command line, normalize()
-  places.ts               airports and city codes (places.data.json) and the Telescope-style search
+  query.ts                defaults, validation, the summary in words ("Vuelo · ida y vuelta · 2 adultos"), normalize()
+  places.ts               airports and city codes (places.data.json); search by city, airport, code or
+                          country (Spanish or English, aliases like "inglaterra", "eeuu")
   fx.ts                   ECB rates (Frankfurter) and the BCRA's official dollar for ARS, cached 12 h
   links.ts                official airline sites, Google Flights and Google Hotels links
   native.ts               browser vs APK: HTTP (Vite proxy or plugin-http), opening links
@@ -140,7 +141,8 @@ src-tauri/                the Android app (Tauri 2): plugins, and gen/android co
 - **Every file starts with a comment** saying what it does and why, in Spanish.
 - **Phone first.** Touch targets of at least 36 px, numeric keyboards on number fields, every
   sheet closes with the phone's Back button (`nav.layer`).
-- Docs in English; code comments and commit bodies in Spanish; interface text in English, literal
-  (see `DESIGN.md`).
+- Docs in English; code comments and commit bodies in Spanish; **interface text in Spanish**
+  (rioplatense, "vos": "Elegí", "Tocá"), literal (see `DESIGN.md`). Martin asked for it in
+  v0.3.0; this overrides the "English UI" rule of his other repos.
 - **Rust disk space.** `src-tauri/target/` grows fast. `--release` only to publish or test the
   installer; after testing a build, `cargo clean` in `src-tauri/` (as in Ethereon and Haze).

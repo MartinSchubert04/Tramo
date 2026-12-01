@@ -11,32 +11,32 @@
   let { query = $bindable(), onclose }: { query: Query; onclose: () => void } = $props();
 </script>
 
-<Sheet title="Travellers" {onclose}>
+<Sheet title="Viajeros" {onclose}>
   <div class="row line-ish">
-    <span class="grow k">adults</span>
-    <Stepper bind:value={query.adults} min={1} max={9} label="adults" />
+    <span class="grow k">adultos</span>
+    <Stepper bind:value={query.adults} min={1} max={9} label="adultos" />
   </div>
 
   {#each query.children as _, i (i)}
     <div class="row line-ish">
-      <span class="grow k">child {i + 1} <span class="dim">age</span></span>
-      <Stepper bind:value={query.children[i]} min={0} max={17} label="age of child {i + 1}" />
-      <button class="icon-btn" aria-label="Remove child {i + 1}" onclick={() => (query.children = query.children.filter((_, j) => j !== i))}><X size={16} /></button>
+      <span class="grow k">menor {i + 1} <span class="dim">edad</span></span>
+      <Stepper bind:value={query.children[i]} min={0} max={17} label="edad del menor {i + 1}" />
+      <button class="icon-btn" aria-label="Sacar al menor {i + 1}" onclick={() => (query.children = query.children.filter((_, j) => j !== i))}><X size={16} /></button>
     </div>
   {/each}
   {#if query.children.length < 6}
-    <button class="btn ghost" onclick={() => (query.children = [...query.children, 8])}>+ Add a child</button>
+    <button class="btn ghost" onclick={() => (query.children = [...query.children, 8])}>+ Agregar un menor</button>
   {/if}
 
   {#if needsStay(query)}
     <div class="row line-ish">
-      <span class="grow k">rooms</span>
-      <Stepper bind:value={query.rooms} min={1} max={query.adults} label="rooms" />
+      <span class="grow k">habitaciones</span>
+      <Stepper bind:value={query.rooms} min={1} max={query.adults} label="habitaciones" />
     </div>
   {/if}
 
   {#snippet footer()}
-    <button class="btn primary" onclick={() => nav.back()}>Done</button>
+    <button class="btn primary" onclick={() => nav.back()}>Listo</button>
   {/snippet}
 </Sheet>
 

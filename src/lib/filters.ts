@@ -5,10 +5,10 @@ import { weekday } from "./dates";
 import type { DayPart, Filters, Trip } from "./types";
 
 export const DAY_PARTS: { id: DayPart; label: string; from: number; to: number }[] = [
-  { id: "morning", label: "Morning 5–12", from: 5, to: 12 },
-  { id: "afternoon", label: "Afternoon 12–18", from: 12, to: 18 },
-  { id: "evening", label: "Evening 18–24", from: 18, to: 24 },
-  { id: "night", label: "Night 0–5", from: 0, to: 5 },
+  { id: "morning", label: "Mañana 5–12", from: 5, to: 12 },
+  { id: "afternoon", label: "Tarde 12–18", from: 12, to: 18 },
+  { id: "evening", label: "Noche 18–24", from: 18, to: 24 },
+  { id: "night", label: "Madrugada 0–5", from: 0, to: 5 },
 ];
 
 export function emptyFilters(): Filters {

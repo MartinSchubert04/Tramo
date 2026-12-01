@@ -46,7 +46,7 @@ export function newer(a: string, b: string): boolean {
   return false;
 }
 
-const readyText = (v: string) => `Tramo ${v} is ready · tap Update in Settings to install`;
+const readyText = (v: string) => `Tramo ${v} está lista · tocá Actualizar en Ajustes para instalarla`;
 
 /** Aviso que sigue un "Update" pedido desde Settings (null: busqueda en silencio). */
 let follow: number | null = null;
@@ -77,17 +77,17 @@ export async function initUpdater() {
       if (r?.version && newer(r.version, update.current)) {
         update.latest = r;
         download();
-        if (id !== null) settle(() => busyToast(id, `Downloading Tramo ${r.version}… 0%`));
+        if (id !== null) settle(() => busyToast(id, `Bajando Tramo ${r.version}… 0%`));
       } else {
         update.status = "none";
         if (id !== null) {
           follow = null;
-          settle(() => setToast(id, `You're on the latest version (${update.current})`, "ok"));
+          settle(() => setToast(id, `Ya tenés la última versión (${update.current})`, "ok"));
         }
       }
     } else if (event === "progress") {
       update.progress = Number(data);
-      if (id !== null) busyToast(id, `Downloading Tramo ${update.latest?.version}… ${Math.round(update.progress * 100)}%`);
+      if (id !== null) busyToast(id, `Bajando Tramo ${update.latest?.version}… ${Math.round(update.progress * 100)}%`);
     } else if (event === "ready") {
       update.status = "ready";
       update.progress = 1;
@@ -100,7 +100,7 @@ export async function initUpdater() {
       update.error = String(data);
       if (id !== null) {
         follow = null;
-        settle(() => setToast(id, `Couldn't update: ${update.error}`, "bad", 5000));
+        settle(() => setToast(id, `No se pudo actualizar: ${update.error}`, "bad", 5000));
       }
     }
   };
@@ -116,10 +116,10 @@ export function checkUpdate() {
   if (follow !== null) return;
   followAt = Date.now();
   if (update.status === "downloading") {
-    follow = toast(`Downloading Tramo ${update.latest?.version}… ${Math.round(update.progress * 100)}%`, "info", 0, true);
+    follow = toast(`Bajando Tramo ${update.latest?.version}… ${Math.round(update.progress * 100)}%`, "info", 0, true);
     return;
   }
-  follow = toast("Checking for updates…", "info", 0, true);
+  follow = toast("Buscando actualizaciones…", "info", 0, true);
   update.status = "checking";
   b.check();
 }
@@ -128,5 +128,5 @@ export function checkUpdate() {
 export function installUpdate() {
   const b = bridge();
   if (!b) return;
-  if (!b.install()) toast('Allow "Install unknown apps" for Tramo and tap Update again', "info", 5000);
+  if (!b.install()) toast('Permití "Instalar apps desconocidas" para Tramo y tocá Actualizar de nuevo', "info", 5000);
 }

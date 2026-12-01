@@ -144,7 +144,7 @@ export function demoStays(s: LiteSearch, nights: number): Stay[] {
       checkin: s.checkin,
       checkout: s.checkout,
       nights,
-      board: noise(`${key}b`) < 0.4 ? "Breakfast included" : "Room only",
+      board: noise(`${key}b`) < 0.4 ? "Desayuno incluido" : "Solo habitación",
       refundable: noise(`${key}f`) < 0.5,
       address: `${s.place.city}`,
       photo: "",

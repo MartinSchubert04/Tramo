@@ -14,7 +14,7 @@
     <h3 class:bad={c.danger}>{c.title}</h3>
     {#if c.body}<p class="muted">{c.body}</p>{/if}
     <div class="row actions">
-      <button class="btn" onclick={() => c.resolve?.(false)}>Cancel</button>
+      <button class="btn" onclick={() => c.resolve?.(false)}>Cancelar</button>
       <button class="btn {c.danger ? 'danger' : 'primary'}" onclick={() => c.resolve?.(true)}>{c.confirm}</button>
     </div>
   </div>

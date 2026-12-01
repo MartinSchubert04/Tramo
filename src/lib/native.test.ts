@@ -1,5 +1,5 @@
 // Tests de native.ts en el navegador: los pedidos van por el proxy de Vite y los errores de cada
-// API salen con un mensaje que se entiende.
+// API salen con un mensaje que se entiende, en español.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorText, http } from "./native";
 
@@ -15,7 +15,7 @@ describe("http", () => {
 
   it("una clave rechazada dice que se revise en Settings", async () => {
     vi.stubGlobal("fetch", async () => new Response("Unauthorized", { status: 401 }));
-    await expect(http("travelpayouts", "/x")).rejects.toThrow(/Aviasales rejected the key/);
+    await expect(http("travelpayouts", "/x")).rejects.toThrow(/Aviasales rechazó la clave/);
   });
 
   it("otros errores traen el mensaje de la API", async () => {
@@ -24,7 +24,7 @@ describe("http", () => {
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("network down");
     });
-    await expect(http("liteapi", "/x")).rejects.toThrow("Couldn't reach LiteAPI: network down");
+    await expect(http("liteapi", "/x")).rejects.toThrow("No se pudo conectar con LiteAPI: network down");
   });
 
   it("lee el error de cada forma", () => {

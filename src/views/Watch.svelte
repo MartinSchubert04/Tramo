@@ -4,7 +4,7 @@
   // (cada 12 horas) o a mano.
   import { RefreshCw, Trash2, Search } from "@lucide/svelte";
   import { ago, money } from "../lib/format";
-  import { command, title } from "../lib/query";
+  import { summary, title } from "../lib/query";
   import { run } from "../lib/run.svelte";
   import { app } from "../lib/store.svelte";
   import { ask, toast } from "../lib/ui.svelte";
@@ -22,14 +22,14 @@
 
   async function again(w: Watch) {
     const total = await refresh(w).catch((e) => {
-      toast(`Couldn't refresh: ${(e as Error).message}`, "bad");
+      toast(`No se pudo actualizar: ${(e as Error).message}`, "bad");
       return undefined;
     });
-    if (total === null) toast("Nothing found this time", "info");
+    if (total === null) toast("Esta vez no se encontró nada", "info");
   }
 
   async function drop(w: Watch) {
-    if (await ask({ title: "Stop watching?", body: title(w.query), confirm: "Remove", danger: true })) removeWatch(w.id);
+    if (await ask({ title: "¿Dejar de vigilar?", body: title(w.query), confirm: "Quitar", danger: true })) removeWatch(w.id);
   }
 
   async function refreshAll() {
@@ -43,9 +43,9 @@
 </script>
 
 <header class="winbar">
-  <span class="path"><span class="dim">tramo://</span>watch</span>
+  <span class="path">Vigiladas</span>
   {#if app.data.watches.length}
-    <button class="icon-btn" aria-label="Refresh all" disabled={running.ids.length > 0} onclick={refreshAll}><RefreshCw size={17} class={running.ids.length ? "spin" : ""} /></button>
+    <button class="icon-btn" aria-label="Actualizar todas" disabled={running.ids.length > 0} onclick={refreshAll}><RefreshCw size={17} class={running.ids.length ? "spin" : ""} /></button>
   {/if}
 </header>
 
@@ -53,8 +53,8 @@
   {#if !app.data.watches.length}
     <div class="empty">
       {#each Array(6) as _, i (i)}<span class="tilde">~</span>{/each}
-      <p>Nothing watched yet.</p>
-      <p class="dim">Run a search and tap the eye in Results: Tramo re-checks it every time you open the app (twice a day at most) and shows if it got cheaper.</p>
+      <p>Todavía no vigilás ninguna búsqueda.</p>
+      <p class="dim">Hacé una búsqueda y tocá el ojo en Resultados: Tramo la vuelve a revisar cada vez que abrís la app (como mucho dos veces por día) y te muestra si bajó.</p>
     </div>
   {:else}
     <div class="buf">
@@ -65,16 +65,16 @@
           <span class="ln">{i + 1}</span>
           <button class="body tap" onclick={() => open(w)}>
             <span class="val">{title(w.query)}</span>
-            <span class="sub">{command(w.query)}</span>
+            <span class="sub">{summary(w.query)}</span>
             <span class="sub">
-              {#if p}<span class="num">{money(p.total, p.currency)}</span>{#if d}<span class={d < 0 ? "ok" : "bad"}> {d < 0 ? "▼" : "▲"} {money(Math.abs(d), p.currency)}</span>{/if} · {ago(p.at)}{:else}no price yet{/if}
+              {#if p}<span class="num">{money(p.total, p.currency)}</span>{#if d}<span class={d < 0 ? "ok" : "bad"}> {d < 0 ? "▼" : "▲"} {money(Math.abs(d), p.currency)}</span>{/if} · {ago(p.at)}{:else}todavía sin precio{/if}
               <span class="n spark">{spark(w)}</span>
             </span>
           </button>
           <span class="acts">
-            <button class="icon-btn" aria-label="Open results" onclick={() => open(w)}><Search size={16} /></button>
-            <button class="icon-btn" aria-label="Refresh" disabled={running.ids.includes(w.id)} onclick={() => again(w)}><RefreshCw size={16} class={running.ids.includes(w.id) ? "spin" : ""} /></button>
-            <button class="icon-btn" aria-label="Remove" onclick={() => drop(w)}><Trash2 size={16} /></button>
+            <button class="icon-btn" aria-label="Ver resultados" onclick={() => open(w)}><Search size={16} /></button>
+            <button class="icon-btn" aria-label="Actualizar" disabled={running.ids.includes(w.id)} onclick={() => again(w)}><RefreshCw size={16} class={running.ids.includes(w.id) ? "spin" : ""} /></button>
+            <button class="icon-btn" aria-label="Quitar" onclick={() => drop(w)}><Trash2 size={16} /></button>
           </span>
         </div>
       {/each}

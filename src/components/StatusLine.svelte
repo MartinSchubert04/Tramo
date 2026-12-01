@@ -6,17 +6,17 @@
   import { progress } from "../lib/run.svelte";
 
   const TABS: { id: Tab; label: string }[] = [
-    { id: "home", label: "search" },
-    { id: "results", label: "results" },
-    { id: "watch", label: "watch" },
-    { id: "settings", label: "settings" },
+    { id: "home", label: "buscar" },
+    { id: "results", label: "resultados" },
+    { id: "watch", label: "vigiladas" },
+    { id: "settings", label: "ajustes" },
   ];
 
   const count = (t: Tab) =>
     t === "results" ? (progress.busy ? "…" : app.last ? String(app.last.count) : "") : t === "watch" && app.data.watches.length ? String(app.data.watches.length) : "";
 </script>
 
-<nav class="statusline" aria-label="Sections">
+<nav class="statusline" aria-label="Secciones">
   {#each TABS as t (t.id)}
     <button class:on={nav.tab === t.id} aria-current={nav.tab === t.id ? "page" : undefined} onclick={() => nav.go(t.id)}>
       {t.label}

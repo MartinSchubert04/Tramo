@@ -24,7 +24,7 @@ const NAMES: Record<Api, string> = {
   duffel: "Duffel",
   travelpayouts: "Aviasales",
   liteapi: "LiteAPI",
-  fx: "Exchange rates",
+  fx: "Cotizaciones",
   bcra: "BCRA",
   jetsmart: "JetSMART",
   almundo: "Almundo",
@@ -54,13 +54,13 @@ export async function http<T>(api: Api, path: string, init: RequestInit = {}, ti
     }
     const text = await res.text();
     const body = text ? safeJson(text) : null;
-    if (res.status === 401 || res.status === 403) throw new HttpError(res.status, `${NAMES[api]} rejected the key (check it in Settings)`);
+    if (res.status === 401 || res.status === 403) throw new HttpError(res.status, `${NAMES[api]} rechazó la clave (revisala en Ajustes)`);
     if (!res.ok) throw new HttpError(res.status, `${NAMES[api]}: ${errorText(body)?.trim() || `error ${res.status}`}`);
     return body as T;
   } catch (e) {
     if (e instanceof HttpError) throw e;
-    if ((e as Error).name === "AbortError") throw new HttpError(0, `${NAMES[api]} took too long to answer`);
-    throw new HttpError(0, `Couldn't reach ${NAMES[api]}: ${(e as Error).message}`);
+    if ((e as Error).name === "AbortError") throw new HttpError(0, `${NAMES[api]} tardó demasiado en responder`);
+    throw new HttpError(0, `No se pudo conectar con ${NAMES[api]}: ${(e as Error).message}`);
   } finally {
     clearTimeout(timer);
   }

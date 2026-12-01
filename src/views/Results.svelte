@@ -56,7 +56,7 @@
     try {
       await priceStaysFor(app.last.result, app.last.query, flights, app.data.settings);
     } catch (e) {
-      toast(`Couldn't price stays: ${(e as Error).message}`, "bad", 5000);
+      toast(`No se pudieron cotizar estadías: ${(e as Error).message}`, "bad", 5000);
     } finally {
       pricing = false;
     }
@@ -72,10 +72,10 @@
     if (!last) return;
     if (watched) {
       removeWatch(watched.id);
-      toast("Stopped watching", "info");
+      toast("Dejaste de vigilarla", "info");
     } else {
       addWatch(last.query, cheapest ? { total: cheapest.total, currency: cheapest.currency } : null);
-      toast("Watching: it re-checks when you open the app", "ok");
+      toast("Vigilada: se vuelve a revisar cada vez que abrís la app", "ok");
     }
   }
 
@@ -90,12 +90,12 @@
 </script>
 
 <header class="winbar">
-  <span class="path"><span class="dim">tramo://</span>results{path ? `/${path}` : ""}</span>
+  <span class="path">Resultados{path ? ` · ${path}` : ""}</span>
   {#if last && !progress.busy}
-    <button class="icon-btn" aria-label={watched ? "Stop watching" : "Watch this search"} onclick={toggleWatch}>
+    <button class="icon-btn" aria-label={watched ? "Dejar de vigilar" : "Vigilar esta búsqueda"} onclick={toggleWatch}>
       {#if watched}<EyeOff size={17} />{:else}<Eye size={17} />{/if}
     </button>
-    <button class="icon-btn filters" aria-label="Filters" onclick={() => (filtersOpen = true)}>
+    <button class="icon-btn filters" aria-label="Filtros" onclick={() => (filtersOpen = true)}>
       <SlidersHorizontal size={17} />
       {#if activeFilters(last.query.filters)}<span class="count n">{activeFilters(last.query.filters)}</span>{/if}
     </button>
@@ -112,65 +112,65 @@
   {:else if !last}
     <div class="empty">
       {#each Array(6) as _, i (i)}<span class="tilde">~</span>{/each}
-      <p>No search yet.</p>
-      <button class="btn" onclick={() => nav.go("home")}>Go to Search</button>
+      <p>Todavía no buscaste nada.</p>
+      <button class="btn" onclick={() => nav.go("home")}>Ir a buscar</button>
     </div>
   {:else}
     {@const r = last.result}
     {#if r.sources.includes("demo")}
-      <div class="notice warn">Demo data: made-up prices to try the app. Add your keys in Settings for real fares.</div>
+      <div class="notice warn">Datos de ejemplo: precios inventados para probar la app. Apagalos en Ajustes para ver precios reales.</div>
     {/if}
     {#each r.blocked as id (id)}
       {@const site = SITES.find((x) => x.id === id)}
       {#if site}
         <div class="notice warn row">
-          <span class="grow">{site.name} wants to check you're not a robot.</span>
-          <button class="btn" onclick={() => verify(site.id, site.url, site.name)}>Verify</button>
+          <span class="grow">{site.name} pide verificar que no sos un robot.</span>
+          <button class="btn" onclick={() => verify(site.id, site.url, site.name)}>Verificar</button>
         </div>
       {/if}
     {/each}
-    {#each r.errors.filter((e) => !/not a robot/.test(e)) as e (e)}<div class="notice bad">{e}</div>{/each}
+    {#each r.errors.filter((e) => !/no sos un robot/.test(e)) as e (e)}<div class="notice bad">{e}</div>{/each}
     {#each r.notes as n (n)}<div class="notice">{n}</div>{/each}
     {#if r.notOnSale.length && !r.estimates.length}
-      <div class="notice">Not on sale yet: {r.notOnSale.map(monthName).join(", ")}. Watch this search to catch them when they open.</div>
+      <div class="notice">Todavía no a la venta: {r.notOnSale.map(monthName).join(", ")}. Vigilá la búsqueda para verlos cuando salgan.</div>
     {/if}
 
     <div class="summary">
-      <span>{plural(trips.length, "trip")}{all.length !== trips.length ? ` of ${all.length}` : ""}</span>
-      {#if cheapest}<span> · from <span class="ok num">{money(cheapest.total, cheapest.currency)}</span></span>{/if}
-      {#if !last.query.destination && last.query.kind === "flight" && cheapest}<span class="dim"> · best: {cityOf(cheapest.destination)}</span>{/if}
+      <span>{plural(trips.length, "viaje")}{all.length !== trips.length ? ` de ${all.length}` : ""}</span>
+      {#if cheapest}<span> · desde <span class="ok num">{money(cheapest.total, cheapest.currency)}</span></span>{/if}
+      {#if !last.query.destination && last.query.kind === "flight" && cheapest}<span class="dim"> · el mejor: {cityOf(cheapest.destination)}</span>{/if}
     </div>
     {#if r.sources.length}
-      <div class="dim src">sources: {r.sources.map(siteName).join(", ")}</div>
+      <div class="dim src">fuentes: {r.sources.map(siteName).join(", ")}</div>
     {/if}
 
     {#if trips.length}
       <div class="chips switch">
-        <button class="chip" class:on={view === "list"} onclick={() => (view = "list")}>List</button>
-        <button class="chip" class:on={view === "calendar"} onclick={() => (view = "calendar")}>Calendar</button>
+        <button class="chip" class:on={view === "list"} onclick={() => (view = "list")}>Lista</button>
+        <button class="chip" class:on={view === "calendar"} onclick={() => (view = "calendar")}>Calendario</button>
         {#if day}<button class="chip on" onclick={() => (day = null)}>{day} ✕</button>{/if}
       </div>
 
       {#if view === "calendar"}
-        {#if flightsOnly}<p class="dim hint">Flight price per departure day. Tap a day to price stays for it.</p>{/if}
+        {#if flightsOnly}<p class="dim hint">Precio del vuelo por día de salida. Tocá un día para cotizar estadías.</p>{/if}
         <Calendar {days} {months} selected={day} onpick={pickDay} />
       {:else}
-        {#if pricing}<div class="busy"><LoaderCircle size={16} class="spin" /> Pricing stays for {day}</div>{/if}
-        {#if day && !listed.length && !pricing}<div class="notice">No trip with a stay that passes the filters on {day}.</div>{/if}
+        {#if pricing}<div class="busy"><LoaderCircle size={16} class="spin" /> Cotizando estadías para el {day}</div>{/if}
+        {#if day && !listed.length && !pricing}<div class="notice">Ningún viaje con estadía pasa los filtros el {day}.</div>{/if}
         <div class="buf">
           {#each listed.slice(0, shown) as t, i (t.id)}
             <TripLine trip={t} n={i + 1} best={!t.estimate && t.total === minTotal} onopen={() => (openTrip = t)} />
           {/each}
         </div>
         {#if listed.length > shown}
-          <button class="btn block more" onclick={() => (shown += 60)}>Show more ({listed.length - shown} left)</button>
+          <button class="btn block more" onclick={() => (shown += 60)}>Ver más (quedan {listed.length - shown})</button>
         {/if}
       {/if}
     {:else if !r.errors.length}
       <div class="empty">
         {#each Array(4) as _, i (i)}<span class="tilde">~</span>{/each}
-        <p>Nothing matches{activeFilters(last.query.filters) ? " these filters" : ""}.</p>
-        {#if activeFilters(last.query.filters)}<button class="btn" onclick={() => (filtersOpen = true)}>Change filters</button>{/if}
+        <p>No hay resultados{activeFilters(last.query.filters) ? " con estos filtros" : ""}.</p>
+        {#if activeFilters(last.query.filters)}<button class="btn" onclick={() => (filtersOpen = true)}>Cambiar filtros</button>{/if}
       </div>
     {/if}
   {/if}

@@ -60,7 +60,7 @@ export const confirmState = $state({
   open: false,
   title: "",
   body: "",
-  confirm: "OK",
+  confirm: "Aceptar",
   danger: false,
   resolve: null as ((ok: boolean) => void) | null,
 });
@@ -70,7 +70,7 @@ export function ask(o: { title: string; body?: string; confirm?: string; danger?
     Object.assign(confirmState, {
       title: o.title,
       body: o.body ?? "",
-      confirm: o.confirm ?? "OK",
+      confirm: o.confirm ?? "Aceptar",
       danger: o.danger ?? false,
       open: true,
       resolve: (ok: boolean) => {
@@ -88,7 +88,7 @@ export const THEMES: { id: ThemeId; label: string; swatch: string }[] = [
   { id: "neovim", label: "Neovim", swatch: "#d0d0d0" },
   { id: "nightshade", label: "Nightshade", swatch: "#b794f6" },
   { id: "oxblood", label: "Oxblood", swatch: "#d4646e" },
-  { id: "paper", label: "Paper", swatch: "#2a2826" },
+  { id: "paper", label: "Papel", swatch: "#2a2826" },
 ];
 
 export function applyTheme(t: ThemeId) {

@@ -28,7 +28,7 @@
 <div class="float" class:full role="dialog" aria-modal="true" aria-label={title} in:sheetIn out:sheetOut>
   <header>
     <h2>{title}</h2>
-    <button class="icon-btn" aria-label="Close" onclick={() => nav.back()}><X size={18} /></button>
+    <button class="icon-btn" aria-label="Cerrar" onclick={() => nav.back()}><X size={18} /></button>
   </header>
   <div class="content">{@render children()}</div>
   {#if footer}<footer>{@render footer()}</footer>{/if}

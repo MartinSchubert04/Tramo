@@ -17,7 +17,7 @@ export async function run(q: Query) {
   if (err) return void toast(err, "bad");
   const id = ++seq;
   const query = structuredClone($state.snapshot(q));
-  Object.assign(progress, { busy: true, done: 0, total: 0, what: "Starting" });
+  Object.assign(progress, { busy: true, done: 0, total: 0, what: "Empezando" });
   app.remember(query);
   nav.go("results");
   try {
@@ -30,7 +30,7 @@ export async function run(q: Query) {
     app.last = { query, result, count };
     if (result.errors.length && !count) toast(result.errors[0], "bad", 6000);
   } catch (e) {
-    if (id === seq) toast(`Search failed: ${(e as Error).message}`, "bad", 6000);
+    if (id === seq) toast(`La búsqueda falló: ${(e as Error).message}`, "bad", 6000);
   } finally {
     if (id === seq) progress.busy = false;
   }

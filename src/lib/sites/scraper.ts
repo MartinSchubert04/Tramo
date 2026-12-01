@@ -24,7 +24,7 @@ declare global {
 /** El sitio mostro un desafio anti-bots o pide iniciar sesion: hay que abrirlo a mano una vez. */
 export class ChallengeError extends Error {
   constructor(readonly site: string) {
-    super(`${site} wants to check you're not a robot. Open it in Settings → Sites, solve it once and search again.`);
+    super(`${site} pide verificar que no sos un robot. Abrilo en Ajustes → Sitios, resolvelo una vez y volvé a buscar.`);
   }
 }
 
@@ -49,7 +49,7 @@ export const looksLikeChallenge = (title: string) => /just a moment|un momento|a
  */
 export function capture(site: string, url: string, pattern: string, timeoutMs = 75_000): Promise<string> {
   const b = bridge();
-  if (!b) return Promise.reject(new Error(`${site} only works in the Android app`));
+  if (!b) return Promise.reject(new Error(`${site} solo funciona en la app de Android`));
   listen();
   return new Promise((resolve, reject) => {
     let title = "";
@@ -66,7 +66,7 @@ export function capture(site: string, url: string, pattern: string, timeoutMs = 
         if (looksLikeChallenge(title)) done(() => reject(new ChallengeError(site)));
       }
     };
-    const timer = setTimeout(() => done(() => reject(looksLikeChallenge(title) ? new ChallengeError(site) : new Error(`${site} didn't answer in time`))), timeoutMs);
+    const timer = setTimeout(() => done(() => reject(looksLikeChallenge(title) ? new ChallengeError(site) : new Error(`${site} no respondió a tiempo`))), timeoutMs);
     listeners.add(on);
     b.open(site, url, pattern, HOOK);
   });
@@ -78,7 +78,7 @@ export function capture(site: string, url: string, pattern: string, timeoutMs = 
  */
 export function load(site: string, url: string, timeoutMs = 75_000): Promise<void> {
   const b = bridge();
-  if (!b) return Promise.reject(new Error(`${site} only works in the Android app`));
+  if (!b) return Promise.reject(new Error(`${site} solo funciona en la app de Android`));
   listen();
   return new Promise((resolve, reject) => {
     const on: Listener = (event, d) => {
@@ -90,7 +90,7 @@ export function load(site: string, url: string, timeoutMs = 75_000): Promise<voi
     };
     const timer = setTimeout(() => {
       listeners.delete(on);
-      reject(new Error(`${site} didn't load in time`));
+      reject(new Error(`${site} no cargó a tiempo`));
     }, timeoutMs);
     listeners.add(on);
     b.open(site, url, "(?!)", HOOK);
@@ -103,7 +103,7 @@ export function load(site: string, url: string, timeoutMs = 75_000): Promise<voi
  */
 export function run(site: string, js: string, timeoutMs = 40_000): Promise<string> {
   const b = bridge();
-  if (!b) return Promise.reject(new Error(`${site} only works in the Android app`));
+  if (!b) return Promise.reject(new Error(`${site} solo funciona en la app de Android`));
   listen();
   const id = `r${++seq}`;
   return new Promise((resolve, reject) => {
@@ -116,7 +116,7 @@ export function run(site: string, js: string, timeoutMs = 40_000): Promise<strin
     };
     const timer = setTimeout(() => {
       listeners.delete(on);
-      reject(new Error(`${site} didn't answer in time`));
+      reject(new Error(`${site} no respondió a tiempo`));
     }, timeoutMs);
     listeners.add(on);
     b.run(site, id, js);

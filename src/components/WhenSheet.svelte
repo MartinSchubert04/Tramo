@@ -14,13 +14,13 @@
   const min = addDays(today(), 1);
   const HORIZONS = [1, 3, 6, 12, 18, 24];
   const MODES = [
-    ["flexible", "Flexible"],
-    ["range", "Date range"],
-    ["exact", "Exact dates"],
+    ["flexible", "Flexibles"],
+    ["range", "Entre fechas"],
+    ["exact", "Exactas"],
   ] as const;
 </script>
 
-<Sheet title="When" {onclose}>
+<Sheet title="Cuándo" {onclose}>
   <div class="chips mode">
     {#each MODES as [id, label] (id)}
       <button class="chip" class:on={query.when === id} onclick={() => (query.when = id)}>{label}</button>
@@ -28,21 +28,21 @@
   </div>
 
   {#if query.when === "exact"}
-    <label class="field"><span>{query.kind === "stay" ? "check-in" : "depart"}</span><input class="input" type="date" {min} bind:value={query.depart} /></label>
+    <label class="field"><span>{query.kind === "stay" ? "entrada" : "ida"}</span><input class="input" type="date" {min} bind:value={query.depart} /></label>
     {#if hasReturn(query)}
-      <label class="field"><span>{query.kind === "stay" ? "check-out" : "return"}</span><input class="input" type="date" min={query.depart} bind:value={query.ret} /></label>
+      <label class="field"><span>{query.kind === "stay" ? "salida" : "vuelta"}</span><input class="input" type="date" min={query.depart} bind:value={query.ret} /></label>
     {/if}
   {:else if query.when === "range"}
-    <p class="dim hint">Any trip that leaves on or after the first date{hasReturn(query) ? " and is back by the second" : " and before the second"}.</p>
-    <label class="field"><span>earliest departure</span><input class="input" type="date" {min} bind:value={query.from} /></label>
-    <label class="field"><span>{hasReturn(query) ? "back by" : "latest departure"}</span><input class="input" type="date" min={query.from} bind:value={query.to} /></label>
+    <p class="dim hint">Cualquier viaje que salga desde la primera fecha{hasReturn(query) ? " y vuelva antes de la segunda" : " y antes de la segunda"}.</p>
+    <label class="field"><span>salir desde</span><input class="input" type="date" {min} bind:value={query.from} /></label>
+    <label class="field"><span>{hasReturn(query) ? "volver antes del" : "salir hasta"}</span><input class="input" type="date" min={query.from} bind:value={query.to} /></label>
   {:else}
-    <p class="dim hint">Scans every day from tomorrow. Airlines sell about 11 months ahead: later months show a seasonal estimate until they go on sale.</p>
+    <p class="dim hint">Busca todos los días desde mañana. Las aerolíneas venden con unos 11 meses de anticipación: los meses posteriores muestran una estimación hasta que salgan a la venta.</p>
     <div class="field">
-      <span>next</span>
+      <span>los próximos</span>
       <div class="chips">
         {#each HORIZONS as h (h)}
-          <button class="chip" class:on={query.horizon === h} onclick={() => (query.horizon = h)}>{h} {h === 1 ? "month" : "months"}</button>
+          <button class="chip" class:on={query.horizon === h} onclick={() => (query.horizon = h)}>{h} {h === 1 ? "mes" : "meses"}</button>
         {/each}
       </div>
     </div>
@@ -50,18 +50,18 @@
 
   {#if query.when !== "exact" && hasReturn(query)}
     <div class="field">
-      <span>nights</span>
+      <span>noches</span>
       <div class="row nights">
-        <span class="dim">from</span>
-        <Stepper bind:value={query.nightsMin} min={1} max={60} label="minimum nights" />
-        <span class="dim">to</span>
-        <Stepper bind:value={query.nightsMax} min={query.nightsMin} max={90} label="maximum nights" />
+        <span class="dim">de</span>
+        <Stepper bind:value={query.nightsMin} min={1} max={60} label="noches mínimas" />
+        <span class="dim">a</span>
+        <Stepper bind:value={query.nightsMax} min={query.nightsMin} max={90} label="noches máximas" />
       </div>
     </div>
   {/if}
 
   {#snippet footer()}
-    <button class="btn primary" onclick={() => nav.back()}>Done</button>
+    <button class="btn primary" onclick={() => nav.back()}>Listo</button>
   {/snippet}
 </Sheet>
 

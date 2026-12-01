@@ -3,9 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { activeFilters, airlinesIn, applyFilters, dayPart, emptyFilters } from "./filters";
 import { convert } from "./fx";
-import { cityOf, distanceKm, searchPlaces } from "./places";
+import { cityOf, countryName, distanceKm, matchCountries, searchPlaces } from "./places";
 import { demoMonth, demoOffers, demoStays } from "./providers/demo";
-import { command, defaultQuery, normalize, problem, title } from "./query";
+import { defaultQuery, normalize, problem, summary, title } from "./query";
 import { calendar, combine, isDemo, liveFares, pool, priceStaysFor, search, sourcesFor, STAY_CANDIDATES, staysFor, type FlightProvider, type Sources } from "./search";
 import { defaultSettings, normalize as normalizeData } from "./store.svelte";
 import { HttpError } from "./native";
@@ -81,7 +81,7 @@ describe("search", () => {
     const src = fake({ month: null });
     const r = await search(q({ when: "range", from: "2027-02-01", to: "2027-04-30" }), settings, src, undefined, NOW);
     expect(src.calls.every((c) => c.startsWith("offers"))).toBe(true);
-    expect(r.notes.join(" ")).toMatch(/sample dates/);
+    expect(r.notes.join(" ")).toMatch(/fechas sueltas/);
   });
 
   it("a cualquier lado sin Aviasales es un error claro", async () => {
@@ -140,7 +140,7 @@ describe("search", () => {
     );
     expect(r.errors.length).toBe(1);
     expect(r.errors[0]).toMatch(/token invalid/);
-    expect(r.notes[0]).toMatch(/exchange rates/);
+    expect(r.notes[0]).toMatch(/cotizaciones/);
   });
 
   it("un error de clave en todos los meses sale una sola vez", async () => {
@@ -149,13 +149,13 @@ describe("search", () => {
       settings,
       fake({
         month: async () => {
-          throw new HttpError(401, "Aviasales rejected the key (check it in Settings)");
+          throw new HttpError(401, "Aviasales rechazó la clave (revisala en Ajustes)");
         },
       }),
       undefined,
       NOW,
     );
-    expect(r.errors).toEqual(["Aviasales rejected the key (check it in Settings)"]);
+    expect(r.errors).toEqual(["Aviasales rechazó la clave (revisala en Ajustes)"]);
   });
 
   it("elige las fuentes segun lo prendido", () => {
@@ -209,18 +209,19 @@ describe("filters", () => {
 
 describe("query", () => {
   it("dice que falta", () => {
-    expect(problem(q({ origin: "" }), NOW)).toMatch(/leave from/);
-    expect(problem(q({ kind: "stay", destination: "" }), NOW)).toMatch(/stay/);
-    expect(problem(q({ destination: "EZE" }), NOW)).toMatch(/same/);
-    expect(problem(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-01" }), NOW)).toMatch(/after/);
-    expect(problem(q({ nightsMin: 10, nightsMax: 5 }), NOW)).toMatch(/Minimum/);
+    expect(problem(q({ origin: "" }), NOW)).toMatch(/salís/);
+    expect(problem(q({ kind: "stay", destination: "" }), NOW)).toMatch(/quedar/);
+    expect(problem(q({ destination: "EZE" }), NOW)).toMatch(/mismo/);
+    expect(problem(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-01" }), NOW)).toMatch(/después/);
+    expect(problem(q({ nightsMin: 10, nightsMax: 5 }), NOW)).toMatch(/mínimas/);
     expect(problem(q(), NOW)).toBeNull();
   });
 
-  it("resume la busqueda como un comando", () => {
-    expect(command(q({ kind: "flight+stay", adults: 2 }))).toBe(":trip EZE MAD --rt --next 12m --nights 5-15 --adults 2");
-    expect(command(q({ kind: "stay", when: "exact", depart: "2027-03-10", ret: "2027-03-15" }))).toBe(":stay MAD --on 2027-03-10..2027-03-15");
-    expect(title(q({ destination: "" }))).toBe("Buenos Aires → Anywhere · next 12 months");
+  it("resume la busqueda en palabras", () => {
+    expect(summary(q({ kind: "flight+stay", adults: 2 }))).toBe("Vuelo + estadía · ida y vuelta · 5–15 noches · 2 adultos");
+    expect(summary(q({ kind: "stay", when: "exact", depart: "2027-03-10", ret: "2027-03-15", children: [6] }))).toBe("Estadía · 1 adulto · 1 menor");
+    expect(title(q({ destination: "" }))).toBe("Buenos Aires → Cualquier lado · próximos 12 meses");
+    expect(title(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-20" }))).toBe("Buenos Aires → Madrid · 10 mar – 20 mar");
   });
 
   it("normalize completa campos", () => {
@@ -246,11 +247,31 @@ describe("places y formato", () => {
     expect(Math.round(distanceKm("EZE", "MAD")! / 1000)).toBe(10);
   });
 
+  it("busca por pais en español, ingles o alias y lista sus aeropuertos", () => {
+    for (const t of ["inglaterra", "england", "reino unido", "uk"]) {
+      expect(matchCountries(t)).toEqual(["GB"]);
+      expect(searchPlaces(t)[0].code).toBe("LON");
+      expect(searchPlaces(t).slice(0, 10).every((p) => p.country === "GB")).toBe(true);
+    }
+    expect(searchPlaces("españa").slice(0, 10).every((p) => p.country === "ES")).toBe(true);
+    expect(matchCountries("spain")).toEqual(["ES"]);
+    expect(matchCountries("eeuu")).toEqual(["US"]);
+    expect(countryName("GB")).toBe("Reino Unido");
+  });
+
+  it("lo exacto gana: un codigo o una ciudad antes que un pais", () => {
+    expect(matchCountries("mad")).toEqual([]);
+    expect(searchPlaces("mad")[0].code).toBe("MAD");
+    expect(searchPlaces("roma")[0].code).toBe("ROM");
+    expect(searchPlaces("londres")[0].code).toBe("LON");
+    expect(searchPlaces("nueva york")[0].code).toBe("NYC");
+  });
+
   it("formatea", () => {
-    expect(money(1240.6, "USD")).toBe("USD 1,241");
-    expect(duration(135)).toBe("2h 15m");
+    expect(money(1240.6, "USD")).toBe("USD 1.241");
+    expect(duration(135)).toBe("2 h 15 min");
     expect(isoMinutes("PT2H5M")).toBe(125);
-    expect(stops(0)).toBe("direct");
+    expect(stops(0)).toBe("directo");
     expect(convert(110, "USD", "EUR", { EUR: 1, USD: 1.1 })).toBeCloseTo(100);
     expect(convert(1, "XXX", "EUR", { EUR: 1 })).toBeNull();
   });

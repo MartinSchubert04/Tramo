@@ -1,6 +1,6 @@
 [package]
 name = "tramo"
-version = "0.1.0"
+version = "0.1.1"
 description = "Tramo para Android"
 edition = "2021"
 

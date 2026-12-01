@@ -1,0 +1,36 @@
+{
+  "name": "tramo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "places": "node scripts/places.mjs",
+    "tauri": "tauri",
+    "android": "tauri android dev",
+    "android:apk": "tauri android build --debug --target aarch64 --apk"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@lucide/svelte": "1.57.0",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-http": "2.10.0",
+    "@tauri-apps/plugin-opener": "2.7.3"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@tauri-apps/cli": "2.13.0",
+    "@tsconfig/svelte": "5.0.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "svelte": "5.57.2",
+    "svelte-check": "4.7.6",
+    "typescript": "5.9.3",
+    "vite": "8.3.4",
+    "vitest": "5.1.2"
+  }
+}

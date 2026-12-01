@@ -1,0 +1,247 @@
+// Tests del buscador con fuentes falsas: que fuente se usa para cada caso, armado de vuelo +
+// hotel, monedas, estimaciones, filtros, y los textos de la busqueda.
+import { describe, expect, it } from "vitest";
+import { activeFilters, airlinesIn, applyFilters, dayPart, emptyFilters } from "./filters";
+import { convert } from "./fx";
+import { cityOf, distanceKm, searchPlaces } from "./places";
+import { demoMonth, demoOffers, demoStays } from "./providers/demo";
+import { command, defaultQuery, normalize, problem, title } from "./query";
+import { calendar, combine, isDemo, liveFares, pool, priceStaysFor, search, sourcesFor, STAY_CANDIDATES, staysFor, type Sources } from "./search";
+import { defaultSettings, normalize as normalizeData } from "./store.svelte";
+import type { Query } from "./types";
+import { duration, isoMinutes, money, stops } from "./format";
+
+const NOW = "2026-12-01";
+const q = (o: Partial<Query> = {}): Query => ({ ...defaultQuery("EZE", NOW), destination: "MAD", ...o });
+const settings = { ...defaultSettings(), currency: "EUR" };
+
+function fake(o: Partial<Sources> = {}): Sources & { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    calls,
+    month: async (m, n) => {
+      calls.push(`month ${m.month}`);
+      return demoMonth(m, n);
+    },
+    offers: async (s) => {
+      calls.push(`offers ${s.depart}`);
+      return demoOffers(s);
+    },
+    stays: async (s, n) => {
+      calls.push(`stays ${s.checkin}`);
+      return demoStays(s, n);
+    },
+    rates: async () => ({ EUR: 1, USD: 1.1 }),
+    ids: { month: "travelpayouts", offers: "duffel", stays: "liteapi" },
+    ...o,
+  };
+}
+
+describe("search", () => {
+  it("flexible barre solo los meses a la venta y estima el resto", async () => {
+    const src = fake();
+    const r = await search(q({ horizon: 18 }), settings, src, undefined, NOW);
+    expect(src.calls.filter((c) => c.startsWith("month")).length).toBe(11);
+    expect(r.notOnSale.length).toBe(7);
+    expect(r.flights.length).toBeGreaterThan(20);
+    expect(r.flights.every((f) => f.currency === "EUR" && f.original?.currency === "USD")).toBe(true);
+    expect(r.estimates.length).toBeGreaterThan(0);
+    expect(r.estimates.every((t) => t.estimate && t.depart.slice(0, 7) >= "2027-11")).toBe(true);
+    expect(r.sources).toEqual(["travelpayouts"]);
+  });
+
+  it("fechas exactas usan Duffel", async () => {
+    const src = fake();
+    const r = await search(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-20" }), settings, src, undefined, NOW);
+    expect(src.calls).toEqual(["offers 2027-03-10"]);
+    expect(r.flights.every((f) => f.live)).toBe(true);
+  });
+
+  it("sin calendario muestrea fechas con Duffel y lo avisa", async () => {
+    const src = fake({ month: null });
+    const r = await search(q({ when: "range", from: "2027-02-01", to: "2027-04-30" }), settings, src, undefined, NOW);
+    expect(src.calls.every((c) => c.startsWith("offers"))).toBe(true);
+    expect(r.notes.join(" ")).toMatch(/sample dates/);
+  });
+
+  it("a cualquier lado sin Aviasales es un error claro", async () => {
+    const r = await search(q({ destination: "" }), settings, fake({ month: null }), undefined, NOW);
+    expect(r.errors[0]).toMatch(/Aviasales/);
+    expect(r.flights).toEqual([]);
+  });
+
+  it("vuelo + hotel cotiza los mejores vuelos y suma el total", async () => {
+    const query = q({ kind: "flight+stay", horizon: 3 });
+    const src = fake();
+    const r = await search(query, settings, src, undefined, NOW);
+    expect(src.calls.filter((c) => c.startsWith("stays")).length).toBeLessThanOrEqual(STAY_CANDIDATES);
+    const trips = combine(r, query, query.filters);
+    expect(trips.length).toBeGreaterThan(0);
+    for (const t of trips.filter((t) => !t.estimate)) {
+      expect(t.stay).not.toBeNull();
+      expect(t.total).toBe(t.flightPrice! + t.stayPrice!);
+      expect(staysFor(r, query, t)[0]).toBeTruthy();
+    }
+    const fourStars = combine(r, query, { ...query.filters, minStars: 4 });
+    expect(fourStars.every((t) => t.stay!.stars >= 4)).toBe(true);
+  });
+
+  it("vuelo + hotel sin clave de hoteles muestra solo vuelos", async () => {
+    const query = q({ kind: "flight+stay", horizon: 2 });
+    const r = await search(query, settings, fake({ stays: null }), undefined, NOW);
+    expect(r.staysPriced).toBe(false);
+    expect(r.notes.join(" ")).toMatch(/LiteAPI/);
+    expect(combine(r, query, query.filters).every((t) => t.stay === null)).toBe(true);
+  });
+
+  it("solo estadia en un rango", async () => {
+    const query = q({ kind: "stay", origin: "", when: "range", from: "2027-03-01", to: "2027-04-30", nightsMin: 4 });
+    const r = await search(query, settings, fake(), undefined, NOW);
+    const trips = combine(r, query, query.filters);
+    expect(trips.length).toBeGreaterThan(10);
+    expect(trips.every((t) => t.flight === null && t.nights === 4)).toBe(true);
+    expect(calendar(trips).length).toBeLessThanOrEqual(6);
+  });
+
+  it("los errores de una fuente no tiran la busqueda", async () => {
+    const r = await search(
+      q({ horizon: 2 }),
+      settings,
+      fake({
+        month: async () => {
+          throw new Error("token invalid");
+        },
+        rates: async () => {
+          throw new Error("offline");
+        },
+      }),
+      undefined,
+      NOW,
+    );
+    expect(r.errors.length).toBe(2);
+    expect(r.errors[0]).toMatch(/token invalid/);
+    expect(r.notes[0]).toMatch(/exchange rates/);
+  });
+
+  it("elige demo sin claves", () => {
+    expect(isDemo(defaultSettings())).toBe(true);
+    const s = { ...defaultSettings(), keys: { duffel: "", travelpayouts: "tok", liteapi: "" } };
+    expect(isDemo(s)).toBe(false);
+    const src = sourcesFor(s);
+    expect(src.month).not.toBeNull();
+    expect(src.offers).toBeNull();
+    expect(src.stays).toBeNull();
+  });
+
+  it("pool respeta el orden y el limite", async () => {
+    let live = 0;
+    let peak = 0;
+    const out = await pool([1, 2, 3, 4, 5], 2, async (x) => {
+      peak = Math.max(peak, ++live);
+      await new Promise((r) => setTimeout(r, 5));
+      live--;
+      return x * 2;
+    });
+    expect(out).toEqual([2, 4, 6, 8, 10]);
+    expect(peak).toBe(2);
+  });
+});
+
+describe("filters", () => {
+  it("filtra por precio, escalas, horario y aerolinea", async () => {
+    const query = q({ horizon: 3 });
+    const r = await search(query, settings, fake(), undefined, NOW);
+    const all = combine(r, query, emptyFilters());
+    const f = { ...emptyFilters(), maxStops: 0, maxPrice: 900 };
+    const out = applyFilters(all, f);
+    expect(out.every((t) => t.flight!.stops === 0 && t.total <= 900)).toBe(true);
+    expect(activeFilters(f)).toBe(2);
+    const top = airlinesIn(all)[0];
+    expect(applyFilters(all, { ...emptyFilters(), airlinesOut: [top.code] }).some((t) => t.flight!.airline === top.code)).toBe(false);
+    const byDate = applyFilters(all, { ...emptyFilters(), sort: "date" });
+    expect(byDate[0].depart <= byDate.at(-1)!.depart).toBe(true);
+  });
+
+  it("parte del dia", () => {
+    expect(dayPart("2027-01-01T07:30:00")).toBe("morning");
+    expect(dayPart("2027-01-01T23:10:00")).toBe("evening");
+    expect(dayPart("2027-01-01T02:00:00")).toBe("night");
+    expect(dayPart("2027-01-01")).toBeNull();
+  });
+});
+
+describe("query", () => {
+  it("dice que falta", () => {
+    expect(problem(q({ origin: "" }), NOW)).toMatch(/leave from/);
+    expect(problem(q({ kind: "stay", destination: "" }), NOW)).toMatch(/stay/);
+    expect(problem(q({ destination: "EZE" }), NOW)).toMatch(/same/);
+    expect(problem(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-01" }), NOW)).toMatch(/after/);
+    expect(problem(q({ nightsMin: 10, nightsMax: 5 }), NOW)).toMatch(/Minimum/);
+    expect(problem(q(), NOW)).toBeNull();
+  });
+
+  it("resume la busqueda como un comando", () => {
+    expect(command(q({ kind: "flight+stay", adults: 2 }))).toBe(":trip EZE MAD --rt --next 12m --nights 5-15 --adults 2");
+    expect(command(q({ kind: "stay", when: "exact", depart: "2027-03-10", ret: "2027-03-15" }))).toBe(":stay MAD --on 2027-03-10..2027-03-15");
+    expect(title(q({ destination: "" }))).toBe("Buenos Aires → Anywhere · next 12 months");
+  });
+
+  it("normalize completa campos", () => {
+    const n = normalize({ origin: "AEP", filters: { maxStops: 1 } as never }, NOW);
+    expect(n.origin).toBe("AEP");
+    expect(n.filters.maxStops).toBe(1);
+    expect(n.filters.sort).toBe("total");
+    const d = normalizeData({ settings: { currency: "BRL", keys: { duffel: "x" } } });
+    expect(d.settings.currency).toBe("BRL");
+    expect(d.settings.keys.liteapi).toBe("");
+    expect(d.draft.origin).toBe("BUE");
+  });
+});
+
+describe("places y formato", () => {
+  it("busca por codigo, ciudad y sin acentos", () => {
+    expect(searchPlaces("mad")[0].code).toBe("MAD");
+    expect(searchPlaces("buenos aires")[0].code).toBe("BUE");
+    expect(searchPlaces("sao paulo")[0].code).toBe("SAO");
+    expect(searchPlaces("ezeiza")[0].code).toBe("EZE");
+    expect(searchPlaces("")).toEqual([]);
+    expect(cityOf("MAD")).toBe("Madrid");
+    expect(Math.round(distanceKm("EZE", "MAD")! / 1000)).toBe(10);
+  });
+
+  it("formatea", () => {
+    expect(money(1240.6, "USD")).toBe("USD 1,241");
+    expect(duration(135)).toBe("2h 15m");
+    expect(isoMinutes("PT2H5M")).toBe(125);
+    expect(stops(0)).toBe("direct");
+    expect(convert(110, "USD", "EUR", { EUR: 1, USD: 1.1 })).toBeCloseTo(100);
+    expect(convert(1, "XXX", "EUR", { EUR: 1 })).toBeNull();
+  });
+});
+
+describe("liveFares", () => {
+  it("cotiza en vivo la ruta y fechas de un viaje", async () => {
+    const query = q({ horizon: 2 });
+    const src = fake();
+    const r = await search(query, settings, src, undefined, NOW);
+    const t = combine(r, query, query.filters)[0];
+    const live = await liveFares(t, query, settings, src);
+    expect(src.calls.at(-1)).toBe(`offers ${t.depart}`);
+    expect(live.every((f) => f.live && f.currency === "EUR")).toBe(true);
+    expect(await liveFares(t, query, settings, fake({ offers: null }))).toEqual([]);
+  });
+});
+
+describe("priceStaysFor", () => {
+  it("cotiza hoteles para un dia del calendario que no los tenia", async () => {
+    const query = q({ kind: "flight+stay", horizon: 6 });
+    const src = fake();
+    const r = await search(query, settings, src, undefined, NOW);
+    const priced = new Set(Object.keys(r.stays));
+    const day = r.flights.map((f) => f.depart.slice(0, 10)).find((d) => ![...priced].some((k) => k.split("|")[1] === d))!;
+    const flights = r.flights.filter((f) => f.depart.startsWith(day));
+    expect(await priceStaysFor(r, query, flights, settings, src)).toBeGreaterThan(0);
+    expect(combine(r, query, query.filters).some((t) => t.depart === day && t.stay)).toBe(true);
+    expect(await priceStaysFor(r, query, flights, settings, src)).toBe(0);
+  });
+});

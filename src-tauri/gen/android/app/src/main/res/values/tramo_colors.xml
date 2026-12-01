@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo del tema Neovim (--bg en src/styles/themes.css). -->
+    <color name="tramo_bg">#0C0C0C</color>
+</resources>

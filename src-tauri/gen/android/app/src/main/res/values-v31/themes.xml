@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Android 12+: el splash (icono sobre fondo) tambien oscuro. -->
+    <style name="Theme.tramo" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/tramo_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/tramo_bg</item>
+    </style>
+</resources>

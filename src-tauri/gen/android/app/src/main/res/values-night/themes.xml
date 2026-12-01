@@ -1,0 +1,6 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Fondo oscuro mientras carga el WebView (el del tema por defecto). -->
+    <style name="Theme.tramo" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/tramo_bg</item>
+    </style>
+</resources>

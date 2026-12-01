@@ -1,0 +1,35 @@
+name: CI
+
+# En cada push a main y en cada PR: chequeo de tipos, tests con coverage y build web. En main
+# ademas publica el porcentaje de lineas cubiertas de src/lib en la rama `badges`, que es de
+# donde lo lee el badge del README (.github/scripts/coverage-badge.sh).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run coverage
+      - run: npm run build
+
+      - name: Publicar el badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PCT=$(node -p 'require("./coverage/coverage-summary.json").total.lines.pct')
+          echo "Lineas cubiertas: $PCT%" >> "$GITHUB_STEP_SUMMARY"
+          bash .github/scripts/coverage-badge.sh "$PCT"

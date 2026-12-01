@@ -1,0 +1,36 @@
+[package]
+name = "tramo"
+version = "0.1.0"
+description = "Tramo para Android"
+edition = "2021"
+
+# La app es la misma interfaz web (../src); Tauri la empaqueta como APK. No hay logica en Rust:
+# solo los plugins que el WebView no trae (pedidos HTTP sin CORS a las APIs de viajes y abrir
+# links en el navegador).
+[lib]
+name = "tramo_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-http = "2"
+tauri-plugin-opener = "2"
+
+# El APK de debug (el de cada push y el del emulador) sin simbolos: con ellos la libreria pesa
+# ~140 MB y Android corta la app por lenta al abrirla (lo mismo que en GymTrack).
+[profile.dev]
+debug = false
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+codegen-units = 16
+lto = "thin"
+opt-level = "s"
+panic = "abort"
+strip = true

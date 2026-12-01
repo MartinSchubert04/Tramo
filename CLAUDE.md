@@ -1,0 +1,127 @@
+# CLAUDE.md
+
+Tramo: a phone app to find the cheapest way to travel, as a flight, a stay, or both. Give it an
+origin and a destination (or "anywhere"), exact dates, a date range or "the next N months" (up to
+two years), filter however you like, and it ranks the options. Prices come from official APIs
+(airlines through Duffel, Aviasales' fare data, LiteAPI hotels, ECB exchange rates); every result
+links to the airline's own site to book. Svelte 5 + Vite with Ethereon's Neovim look, shipped as
+an Android APK built with Tauri 2, with Haze's in-app updates from GitHub Releases.
+
+## Where each decision lives
+
+| Question | File |
+|---|---|
+| What the app does and how to run it | `README.md` |
+| Stages, what's missing, discarded alternatives | `docs/PLAN.md` |
+| Which API gives what, keys, limits, request shapes | `docs/sources.md` |
+| How the interface should look | `DESIGN.md` |
+| The APK: plugins, build, CI, signing, updates | `docs/android.md` |
+| What each module does | header comment of each file in `src/lib/`, `src/components/`, `src/views/` |
+
+## Commands
+
+```powershell
+npm run dev      # the app with live reload (APIs through Vite's proxy), also reachable from the LAN
+npm run check    # svelte-check
+npm test         # vitest (src/lib/**/*.test.ts), no network
+npm run coverage # vitest with coverage of src/lib (what the README badge shows)
+npm run build    # production build in dist/
+npm run places   # regenerate src/lib/places.data.json from OurAirports
+npm run android:apk   # debug APK for arm64 (needs ANDROID_HOME and NDK_HOME, see docs/android.md)
+```
+
+Before calling a change done: `npm run check` with no errors or warnings, `npm test` and
+`npm run build` pass. If the change touches `src-tauri/` or `gen/android`, the Android workflow
+must pass too (it builds the APK on every push).
+
+## Checking it visually
+
+The emulator is slow (time and tokens): don't use it by default.
+
+- **Confident it's right** (a text, a value, logic covered by tests): don't look at it.
+- **Needs a look** (layout, a new screen): headless Chrome at phone size against `npm run dev`
+  with demo data (no keys), driven with `scripts/cdp.mjs`:
+  `chrome --headless=new --remote-debugging-port=9222 --window-size=412,915 --force-device-scale-factor=2 http://localhost:5173`
+  then `node scripts/cdp.mjs eval "<js>"` and `node scripts/cdp.mjs shot shot.png`.
+- **Only on the emulator or a phone**: things that depend on the APK (plugin-http, opening links,
+  the updater, the Back button), or when the person asks.
+
+## Versions: commit, tag and push
+
+Every finished fix or feature (check, tests and build green) gets published without waiting to be
+asked: bump the version, commit, tag, and push `main` and the tag.
+
+- **Which number goes up** (semver, `MAJOR.MINOR.PATCH`, on top of `git tag --sort=-v:refname`):
+  - `x.y.Z` (patch): fixes and small tweaks to something that already existed (a text, a width,
+    a bug).
+  - `x.Y.0` (minor): something new that can be used (a filter, a source, a screen), without
+    breaking anything.
+  - `X.0.0` (major): breaks something that already exists (the stored data format without a
+    migration in `store.svelte.ts` `normalize`, removing a feature). Ask before bumping it.
+- **Where the version lives** (all the same): `package.json`, `src-tauri/tauri.conf.json`,
+  `src-tauri/Cargo.toml`, and the `tramo` entries in `package-lock.json` and
+  `src-tauri/Cargo.lock` (careful with blind replacing: dependencies may have the same number).
+  The CI builds the APK with the version from the tag.
+- **Commit**: `vX.Y.Z: <summary>`, a blank line, and in the body one line per change, in
+  Spanish, ending with the version (see `git log`). Tag `vX.Y.Z` on that commit: the tag makes
+  `android.yml` publish the signed APK and `latest-android.json` in the GitHub Release, which is
+  what installed apps check to update themselves.
+- Changes that are neither a fix nor a feature (docs, this file, CI) are committed and pushed
+  without a tag.
+- No `Co-Authored-By` trailer.
+
+## Structure
+
+```
+src/lib/                  logic without UI (tested with vitest)
+  types.ts                data model: Query, Flight, Stay, Trip, SearchResult, Settings, Watch
+  search.ts               the orchestrator: which source for what, month scan, stays for the best
+                          flights, currency, seasonal estimates; combine() builds trips per filters
+  providers/              one file per source: travelpayouts.ts (month calendar), duffel.ts (live
+                          offers), liteapi.ts (hotels), demo.ts (made-up data, no keys)
+  filters.ts              filters and sorting, applied after searching (no refetch)
+  dates.ts                YYYY-MM-DD in UTC, months to scan, the ~330-day sale limit
+  query.ts                defaults, validation, the ":trip EZE MAD ..." command line, normalize()
+  places.ts               airports and city codes (places.data.json) and the Telescope-style search
+  fx.ts                   ECB rates through Frankfurter, cached 12 h
+  links.ts                official airline sites, Google Flights and Google Hotels links
+  native.ts               browser vs APK: HTTP (Vite proxy or plugin-http), opening links
+  store.svelte.ts         settings, draft, recent, watches in localStorage; normalize() for old data
+  watch.svelte.ts         watched searches, price history, refresh on open
+  run.svelte.ts           running a search from the UI, progress
+  nav.svelte.ts           tabs, sheets and the phone's Back button (from GymTrack)
+  ui.svelte.ts            toasts, confirm, themes, motion (from GymTrack)
+  updater.svelte.ts       in-app updates (from GymTrack/Haze)
+src/components/           reusable pieces: Sheet (floating window), Picker (Telescope), Calendar,
+                          TripLine, TripSheet, FilterSheet, WhenSheet, TravellersSheet, StatusLine
+src/views/                one per tab: Search, Results, Watch, Settings
+src/styles/               themes.css (Ethereon's Neovim theme and palettes), base.css (shared pieces)
+scripts/places.mjs        builds the airport list; cdp.mjs drives headless Chrome
+src-tauri/                the Android app (Tauri 2): plugins only, gen/android committed (docs/android.md)
+.github/workflows/        ci.yml (check + tests + build, coverage badge), android.yml (APK, Release on tags)
+```
+
+## Project rules
+
+- **Official sources only.** Prices come from documented APIs with the person's own keys
+  (`docs/sources.md`), never from scraping. A new source = one file in `providers/` with a pure
+  parser (tested with a fixture of the documented response) plus its slot in `Sources`.
+- **Say where each price comes from.** Live airline fares, recent cached fares, estimates and demo
+  data are labeled as such in the UI; an estimate is never shown as a price.
+- **Keys stay on the phone.** They live in Settings (localStorage inside the app's data) and are
+  only sent to their own API. Never commit a key, never log one.
+- **Filters don't refetch.** Anything that can be decided after searching goes in `filters.ts` or
+  `combine()`; only what the APIs need (direct only, minimum stars) goes into requests.
+- **Old data must keep loading.** A new field gets a default in `normalize()` (`store.svelte.ts`,
+  `query.ts`); a breaking change is a major version with a migration.
+- **Themes only through variables.** Colors live in `src/styles/themes.css`; components have no
+  hardcoded colors. A new theme = one block there + one line in `THEMES` in `src/lib/ui.svelte.ts`.
+- **Clean components.** Logic goes in `src/lib/` (testable, no DOM); components render and call it.
+  No dead code, no commented-out code, no unused props or imports.
+- **Every file starts with a comment** saying what it does and why, in Spanish.
+- **Phone first.** Touch targets of at least 36 px, numeric keyboards on number fields, every
+  sheet closes with the phone's Back button (`nav.layer`).
+- Docs in English; code comments and commit bodies in Spanish; interface text in English, literal
+  (see `DESIGN.md`).
+- **Rust disk space.** `src-tauri/target/` grows fast. `--release` only to publish or test the
+  installer; after testing a build, `cargo clean` in `src-tauri/` (as in Ethereon and Haze).

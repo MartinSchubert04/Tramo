@@ -1,73 +1,90 @@
 # Sources
 
-Where every price in Tramo comes from. All of them are documented APIs used with the person's own
-key, entered in Settings and kept on the phone. Nothing is scraped.
+Where every price in Tramo comes from. The main sources are the Argentine sites people already
+use, read straight from them without an account. The international APIs are optional, with the
+person's own key.
 
-| Part | Source | Key | What it gives | Cost |
-|---|---|---|---|---|
-| Calendar (ranges, flexible, Anywhere) | [Aviasales Data API](https://support.travelpayouts.com/hc/en-us/articles/203956163) (Travelpayouts) | API token from the Travelpayouts profile, after joining the Aviasales program | The cheapest fares Aviasales users found in the last days, per route and month, with dates, airline, stops and duration | Free |
-| Exact dates, Check live price | [Duffel](https://duffel.com/docs/api/v2/offer-requests) | `duffel_live_…` access token (`duffel_test_…` returns a test airline) | Live offers from the airlines (NDC and GDS): bookable price, segments, refund conditions | Searching is free up to a high search-to-booking ratio (1500:1); Tramo never books |
-| Stays | [LiteAPI](https://docs.liteapi.travel/reference) (Nuitée) | `prod_…` key (`sand_…` returns test hotels) | Hotels near the destination (`/data/hotels`) and their rates for the dates (`/hotels/rates`) | Free account |
-| Currency | [Frankfurter](https://frankfurter.dev) | none | The European Central Bank's daily reference rates | Free |
-| Airports | [OurAirports](https://ourairports.com/data/) | none (bundled) | Airports with scheduled service and IATA code, plus city codes | Public domain |
+## Argentine sites (no key)
+
+| Site | How it's read | What it gives | File |
+|---|---|---|---|
+| Turismo City | WebView (Cloudflare) + its `cheapflights` GraphQL query from inside the page | Calendar: cheapest fares per day for a route and month, one way or round trip with min/max nights, from the agencies and airlines it aggregates. USD or ARS | `sites/turismocity.ts` |
+| Aerolíneas Argentinas | WebView (anonymous Auth0 token) + its `/v1/flights/offers?flexDates=true` from inside the page | The airline's cheapest fare for every day of the month, per direction, final price in ARS with taxes | `sites/aerolineas.ts` |
+| JetSMART | Direct HTTP (`origin.jsrtff.it.jetsm.art/availability/plain`) | Its fare cache: every flight per date with price including taxes, ARS and USD | `sites/jetsmart.ts` |
+| Despegar | WebView (DataDome): its results page, reading the `flights-busquets/api/v1/web/search` response | Exact dates: what Despegar sells, final price | `sites/despegar.ts` |
+| Almundo | Direct HTTP (`/flights/results/api/clusters`) | Exact dates: what Almundo sells, final price in ARS or USD | `sites/almundo.ts` |
+
+Flybondi isn't included: on 2026-12-01 its whole site returned Cloudflare's "Origin DNS error"
+(1016), so there was nothing to read. Turismo City lists its fares anyway.
+
+### How the WebView works
+
+`Scraper.kt` keeps one hidden WebView per site behind the app. `sites/scraper.ts` asks it to load a
+page of the site; before the site's own code runs, `sites/hook.ts` wraps `fetch` and
+`XMLHttpRequest`, hands every response whose URL matches the adapter's pattern to the app, and
+keeps the authorization headers the page uses. After that, the adapter can run its own `fetch`
+inside the page (same cookies, same token) for the other months.
+
+If a site shows a challenge ("Just a moment", a captcha) the search says so and Results shows
+**Verify**; Settings → Sites → **Open** does the same at any time. The site's page comes to the front
+with a **Done** bar: solve it (or sign in) once and the cookies stay on the phone, like the browser
+profile in Job-autoapply.
+
+Outside the APK (`npm run dev`) the WebView doesn't exist: only JetSMART and Almundo (direct HTTP
+through Vite's proxy) work there.
+
+### Maintaining an adapter
+
+Sites change. To see what a site calls now:
+
+```powershell
+chrome --headless=new --remote-debugging-port=9222 --user-agent="<a normal Chrome UA>" about:blank
+node scripts/sniff.mjs "<results page url>" 30            # every JSON request the page made
+node scripts/site.mjs "<url>" "<pattern>" "<js>" 20       # the same HOOK as the APK, plus a run()
+```
+
+`SITE_OUT=file.json` saves the captures; trimmed copies live in `src/lib/sites/fixtures/` and
+`sites.test.ts` tests each parser against them.
+
+## Optional APIs (your own key, Settings → APIs)
+
+| Part | Source | What it adds | Cost |
+|---|---|---|---|
+| Calendar and Anywhere | [Aviasales Data API](https://support.travelpayouts.com/hc/en-us/articles/203956163) | International routes and the only source for "Anywhere" | Free |
+| Exact dates | [Duffel](https://duffel.com/docs/api/v2/offer-requests) | Live offers from airlines worldwide (NDC and GDS) | Free search up to a 1500:1 search-to-booking ratio, about USD 0.005 per search beyond it; Tramo never books |
+| Stays | [LiteAPI](https://docs.liteapi.travel/reference) | Hotel rates for Flight + stay and Stay | Free account |
+
+## Currency
+
+Prices are converted to the Settings currency with official rates: the European Central Bank's
+(Frankfurter) and, for the peso, the BCRA's official dollar
+(`api.bcra.gob.ar/estadisticascambiarias/v1.0/Cotizaciones/USD`). The original amount stays in
+`original` and shows in the detail. Argentine sites' final prices already include their taxes;
+foreign sources don't include the RG5617 perception charged when paying in pesos.
 
 ## How a search uses them
 
-`src/lib/search.ts` decides, per search:
+`src/lib/search.ts`:
 
-1. **Exact dates** → Duffel (live). Without a Duffel key, the Aviasales month filtered to that day.
-2. **Range or next N months** → one Aviasales request per month that is on sale (three at a time),
-   keeping the departures and nights that fit. Without an Aviasales key but with Duffel: six sample
-   dates spread over the range, live, with a note saying so.
-3. **Anywhere** → Aviasales only (`unique=true`: the cheapest fare per destination).
-4. **Flight + stay** → LiteAPI for the 16 cheapest flights with different destinations or dates
-   that pass the flight filters; tapping a day in the calendar prices stays for that day.
-5. **Stay only** → LiteAPI for up to six check-in dates (Fridays) spread over the range.
-6. Everything is converted to the Settings currency with ECB rates; the original amount stays in
-   `original` and is shown in the detail.
-7. **Months not on sale yet** (more than ~330 days out): a seasonal estimate from the cheapest trip
-   of the same month a year earlier, labeled `[est]`. Never shown as a price.
+1. **Range or next N months** → every calendar source (Turismo City, Aerolíneas, JetSMART, Aviasales)
+   for every month on sale, sources in parallel, months three at a time (WebView sites one at a
+   time). Without any calendar source: six sample dates with the exact-date sources.
+2. **Exact dates** → every exact-date source (Aerolíneas, Despegar, Almundo, Duffel) plus the
+   calendars filtered to that day.
+3. Duplicates (same route, times and airline) keep the cheapest. Each result says its site.
+4. **Check live price** in a trip asks the exact-date sources for those dates and lists what each
+   sells, with a link to buy it there.
+5. **Months not on sale yet** (more than ~330 days out): a seasonal estimate, labeled `[est]`.
+6. **Stays**: LiteAPI (key) for the 16 cheapest flights; more on demand from the calendar.
 
-With no key at all (or "Use demo data" on) everything comes from `providers/demo.ts`, labeled
-`[demo]`. With some keys, a part without its key is skipped with a note; demo data is never mixed
-with real data.
-
-## Request shapes
-
-What each provider sends and reads, so a change in an API is easy to spot. The parsers are pure
-functions tested with fixtures in `src/lib/providers/providers.test.ts`.
-
-**Aviasales** `GET /aviasales/v3/prices_for_dates` with `X-Access-Token`:
-`origin`, `destination` (omitted for Anywhere, with `unique=true`), `departure_at=YYYY-MM`,
-`one_way`, `direct`, `currency`, `sorting=price`, `limit=1000`. Reads `data[]`: `price` (per
-person; multiplied by travellers), `airline`, `departure_at`, `return_at`, `transfers`,
-`return_transfers`, `duration_to`, `duration_back`, `link` (relative to aviasales.com).
-
-**Duffel** `POST /air/offer_requests?return_offers=true&supplier_timeout=20000` with
-`Authorization: Bearer`, `Duffel-Version: v2`: `slices` (one or two), `passengers` (`type: adult`
-or `age` for children), `cabin_class: economy`, `max_connections` when a stop filter is set.
-Reads `data.offers[]`: `total_amount` (all passengers), `total_currency`, `owner`, `slices[]` with
-`duration` (ISO 8601) and `segments[]`, `conditions.refund_before_departure`.
-
-**LiteAPI** with `X-API-Key`: `GET /v3.0/data/hotels?latitude&longitude&radius=25000&limit=60`
-(plus `starRating` for a minimum), then `POST /v3.0/hotels/rates` with `hotelIds`, `checkin`,
-`checkout`, `currency`, `guestNationality`, `occupancies` (adults and child ages per room),
-`maxRatesPerHotel: 1`. Reads `data[].roomTypes[]`: `offerRetailRate` (or the first rate's
-`retailRate.total[0]`), `boardName`, `cancellationPolicies.refundableTag` (`RFN` = refundable).
-
-## Browser vs APK
-
-These APIs don't accept requests from a browser page (CORS). In the APK requests go through
-Tauri's `plugin-http` (Rust), allowed only to these four hosts in
-`src-tauri/capabilities/default.json`. In `npm run dev` / `preview` they go through Vite's proxy
-(`/proxy/<api>/…`, `vite.config.ts`). Both are chosen in `src/lib/native.ts`.
+With "Use demo data" on, or every source off, everything comes from `providers/demo.ts`, labeled
+`[demo]`; demo data is never mixed with real data.
 
 ## Discarded
 
 | Option | Why not |
 |---|---|
-| Amadeus Self-Service | Shut down on 2026-07-17; keys disabled |
-| Scraping Google Flights, Skyscanner or airline sites | Against their terms, breaks often, and not an official source |
-| Kiwi Tequila | Closed to new accounts |
-| SerpApi (Google Flights) | Paid per search; a scan of a year is hundreds of searches |
-| Booking.com Demand API | Partners only |
+| Amadeus Self-Service | Shut down on 2026-07-17 |
+| Calling Turismo City, Aerolíneas or Despegar directly over HTTP | Cloudflare, a token minted by the page, and DataDome: answers 403 or 401 without a real browser |
+| A captcha-solving service | Paid, and the one-time manual solve in the WebView is enough |
+| Google Flights scraping | Not an Argentine site, already one tap away from every result |

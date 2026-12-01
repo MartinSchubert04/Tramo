@@ -5,7 +5,9 @@
 
 export type TripKind = "flight" | "flight+stay" | "stay";
 export type WhenMode = "exact" | "range" | "flexible";
-export type SourceId = "duffel" | "travelpayouts" | "liteapi" | "demo";
+/** Sitios argentinos (sin clave, leidos de sus paginas) y APIs con clave. */
+export type SiteId = "turismocity" | "aerolineas" | "jetsmart" | "despegar" | "almundo";
+export type SourceId = SiteId | "duffel" | "travelpayouts" | "liteapi" | "demo";
 export type DayPart = "morning" | "afternoon" | "evening" | "night";
 export type SortBy = "total" | "duration" | "date";
 
@@ -64,6 +66,34 @@ export interface Query {
 
 export interface Money {
   price: number;
+  currency: string;
+}
+
+/** Un mes de vuelos para una ruta (lo que pide el calendario a cada fuente). */
+export interface MonthQuery {
+  origin: string;
+  /** "" = a cualquier lado. */
+  destination: string;
+  /** YYYY-MM */
+  month: string;
+  roundTrip: boolean;
+  direct: boolean;
+  currency: string;
+  nightsMin: number;
+  nightsMax: number;
+  adults: number;
+  children: number[];
+}
+
+/** Vuelos para fechas exactas. */
+export interface ExactQuery {
+  origin: string;
+  destination: string;
+  depart: string;
+  ret: string | null;
+  adults: number;
+  children: number[];
+  maxStops: number | null;
   currency: string;
 }
 
@@ -158,6 +188,8 @@ export interface SearchResult {
   /** Meses del rango que todavia no estan a la venta (YYYY-MM). */
   notOnSale: string[];
   sources: SourceId[];
+  /** Sitios que pidieron verificar que no sos un robot (hay que abrirlos una vez). */
+  blocked: SiteId[];
   notes: string[];
   errors: string[];
   at: number;
@@ -178,7 +210,9 @@ export interface Settings {
   nationality: string;
   home: string;
   keys: Keys;
-  /** Usar datos de ejemplo aunque haya claves (para probar). */
+  /** Sitios argentinos prendidos (todos por defecto). */
+  sites: Record<SiteId, boolean>;
+  /** Usar datos de ejemplo aunque haya fuentes (para probar). */
   demo: boolean;
 }
 

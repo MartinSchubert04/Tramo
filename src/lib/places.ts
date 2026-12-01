@@ -61,6 +61,12 @@ export function searchPlaces(text: string, limit = 40): Place[] {
     .map(([, p]) => p);
 }
 
+/** El codigo de ciudad de un aeropuerto (EZE → BUE), o el mismo si no esta en ninguna. */
+export const cityCode = (code: string) => PLACES.find((p) => p.members?.includes(code))?.code ?? code;
+
+/** Los aeropuertos de un codigo de ciudad (BUE → AEP, EZE), o el mismo si es un aeropuerto. */
+export const airportsOf = (code: string) => place(code)?.members ?? [code];
+
 /** Distancia en km entre dos lugares (haversine). null si falta alguno. */
 export function distanceKm(a: string, b: string): number | null {
   const p = place(a);

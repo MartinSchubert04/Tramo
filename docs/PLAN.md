@@ -21,7 +21,8 @@ Chrome at phone size.
 | 2 | Sources | Aviasales month calendar, Duffel live offers, LiteAPI hotels, demo data; pure parsers with documented-response fixtures | vitest | Done |
 | 3 | Search | Orchestrator: source per part, month scan three at a time, stays for the 16 best flights, seasonal estimates for months not on sale, filters without refetch, watched searches | vitest | Done |
 | 4 | Interface | Neovim look (winbar, statusline tabs, buffers, command line, floating windows, Telescope picker), Search, Results (list + price calendar), trip detail with official links and Check live price, Watch, Settings with keys | Headless Chrome at 412×915 with demo data | Done |
-| 5 | Android APK | Tauri 2 with plugin-http (no CORS) and plugin-opener, dark window, edge to edge, updater from GitHub Releases (Haze/GymTrack), CI with debug APK per push and signed APK + `latest-android.json` per tag | CI run | Done (v0.1.0) |
+| 5 | Android APK | Tauri 2 with plugin-http (no CORS) and plugin-opener, dark window, edge to edge, updater from GitHub Releases (Haze/GymTrack), CI with debug APK per push and signed APK + `latest-android.json` per tag | CI run | Done (v0.1.2) |
+| 6 | Argentine sites (v0.2.0) | Turismo City, Aerolíneas, Despegar through a hidden WebView with an injected hook (Scraper.kt); JetSMART and Almundo over HTTP; providers in parallel; one-way legs paired into round trips; BCRA dollar for ARS; Settings → Sites with Open to sign in or pass a captcha; Verify in Results | Parsers against real trimmed responses; JetSMART and Almundo live in the browser; the WebView sites on the emulator | Done |
 
 ## Decisions
 
@@ -35,6 +36,8 @@ Chrome at phone size.
 | Beyond ~11 months | Seasonal estimate from the same month a year earlier, labeled | Showing nothing: the person asked for up to two years ahead; inventing prices: misleading |
 | Flight + stay | Price stays for the 16 cheapest distinct flights, more on demand from the calendar | Every flight: hundreds of hotel requests per search |
 | Keys | The person's own, in Settings | A shared backend with Tramo's keys: a server to run, keys to protect, quotas shared |
+| Argentine sites | Read from their own pages in a hidden WebView (or plain HTTP when they allow it) | Direct HTTP for all: Cloudflare, DataDome and a page-minted token answer 403/401; a remote headless browser: a server to run |
+| Aerolíneas round trips | One-way calendars per direction, paired in the app | Its round-trip calendar: only prices returns after the chosen outbound |
 
 ## Pending
 
@@ -47,4 +50,5 @@ Ordered by how much they contribute versus how much they cost.
 | Nearby airports | Search EZE + AEP + MVD at once ("within 300 km"), using `distanceKm` |
 | Cabin class | Duffel takes `cabin_class`; Aviasales has `trip_class` |
 | Bags | Duffel returns baggage per offer; show it and filter "with checked bag" |
-| More hotel sources | Duffel Stays once approved |
+| More hotel sources | Despegar and Almundo hotels through the same WebView approach; Duffel Stays once approved |
+| Flybondi | Its site was down (Cloudflare 1016) on 2026-12-01; add an adapter when it's back |

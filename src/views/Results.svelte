@@ -12,14 +12,14 @@
   import { cityOf } from "../lib/places";
   import { nav } from "../lib/nav.svelte";
   import { progress } from "../lib/run.svelte";
-  import { calendar, combine, priceStaysFor } from "../lib/search";
+  import { calendar, combine, priceStaysFor, siteName, SITES } from "../lib/search";
+  import { run } from "../lib/run.svelte";
+  import { showSite } from "../lib/sites/scraper";
   import { app } from "../lib/store.svelte";
   import { toast } from "../lib/ui.svelte";
   import { addWatch, removeWatch, watchOf } from "../lib/watch.svelte";
   import { monthsBetween } from "../lib/dates";
-  import type { Trip } from "../lib/types";
-
-  const SOURCES = { duffel: "Duffel (airlines, live)", travelpayouts: "Aviasales data (recent fares)", liteapi: "LiteAPI (hotels)", demo: "Demo data" } as const;
+  import type { SiteId, Trip } from "../lib/types";
 
   let view = $state<"list" | "calendar">("list");
   let day = $state<string | null>(null);
@@ -60,6 +60,12 @@
     } finally {
       pricing = false;
     }
+  }
+
+  /** Abre el sitio para pasar su verificacion y, al cerrarlo, vuelve a buscar. */
+  async function verify(site: SiteId, url: string, name: string) {
+    await showSite(site, url, name);
+    if (app.last) run(app.last.query);
   }
 
   function toggleWatch() {
@@ -114,7 +120,16 @@
     {#if r.sources.includes("demo")}
       <div class="notice warn">Demo data: made-up prices to try the app. Add your keys in Settings for real fares.</div>
     {/if}
-    {#each r.errors as e (e)}<div class="notice bad">{e}</div>{/each}
+    {#each r.blocked as id (id)}
+      {@const site = SITES.find((x) => x.id === id)}
+      {#if site}
+        <div class="notice warn row">
+          <span class="grow">{site.name} wants to check you're not a robot.</span>
+          <button class="btn" onclick={() => verify(site.id, site.url, site.name)}>Verify</button>
+        </div>
+      {/if}
+    {/each}
+    {#each r.errors.filter((e) => !/not a robot/.test(e)) as e (e)}<div class="notice bad">{e}</div>{/each}
     {#each r.notes as n (n)}<div class="notice">{n}</div>{/each}
     {#if r.notOnSale.length && !r.estimates.length}
       <div class="notice">Not on sale yet: {r.notOnSale.map(monthName).join(", ")}. Watch this search to catch them when they open.</div>
@@ -126,7 +141,7 @@
       {#if !last.query.destination && last.query.kind === "flight" && cheapest}<span class="dim"> · best: {cityOf(cheapest.destination)}</span>{/if}
     </div>
     {#if r.sources.length}
-      <div class="dim src">source: {r.sources.map((s) => SOURCES[s]).join(" + ")}</div>
+      <div class="dim src">sources: {r.sources.map(siteName).join(", ")}</div>
     {/if}
 
     {#if trips.length}

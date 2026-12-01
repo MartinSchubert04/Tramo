@@ -1,11 +1,12 @@
-// Lo que cambia entre el navegador (npm run dev / preview) y el APK. Las APIs de viajes no
-// aceptan pedidos desde un navegador (CORS): en el APK salen por plugin-http (Rust, sin CORS) y
+// Lo que cambia entre el navegador (npm run dev / preview) y el APK. Las APIs de viajes y los sitios
+// no aceptan pedidos desde un navegador (CORS): en el APK salen por plugin-http (Rust, sin CORS) y
 // en el navegador por el proxy de Vite (vite.config.ts). Los links se abren en el navegador del
-// celular con plugin-opener. Los plugins se cargan solo dentro del APK.
+// celular con plugin-opener. Los plugins se cargan solo dentro del APK. Los sitios que necesitan un
+// navegador de verdad (anti-bots, tokens) van por sites/scraper.ts.
 
 export const isApp = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-export type Api = "duffel" | "travelpayouts" | "liteapi" | "fx";
+export type Api = "duffel" | "travelpayouts" | "liteapi" | "fx" | "bcra" | "jetsmart" | "almundo";
 
 /** Donde vive cada API. Tienen que coincidir con el proxy de vite.config.ts y la capability http. */
 export const BASES: Record<Api, string> = {
@@ -13,10 +14,21 @@ export const BASES: Record<Api, string> = {
   travelpayouts: "https://api.travelpayouts.com",
   liteapi: "https://api.liteapi.travel",
   fx: "https://api.frankfurter.dev",
+  bcra: "https://api.bcra.gob.ar",
+  jetsmart: "https://origin.jsrtff.it.jetsm.art",
+  almundo: "https://almundo.com.ar",
 };
 
 /** Nombre de cada API en los mensajes. */
-const NAMES: Record<Api, string> = { duffel: "Duffel", travelpayouts: "Aviasales", liteapi: "LiteAPI", fx: "Exchange rates" };
+const NAMES: Record<Api, string> = {
+  duffel: "Duffel",
+  travelpayouts: "Aviasales",
+  liteapi: "LiteAPI",
+  fx: "Exchange rates",
+  bcra: "BCRA",
+  jetsmart: "JetSMART",
+  almundo: "Almundo",
+};
 
 export class HttpError extends Error {
   constructor(

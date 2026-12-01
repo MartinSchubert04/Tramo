@@ -6,7 +6,7 @@ import { convert } from "./fx";
 import { cityOf, distanceKm, searchPlaces } from "./places";
 import { demoMonth, demoOffers, demoStays } from "./providers/demo";
 import { command, defaultQuery, normalize, problem, title } from "./query";
-import { calendar, combine, isDemo, liveFares, pool, priceStaysFor, search, sourcesFor, STAY_CANDIDATES, staysFor, type Sources } from "./search";
+import { calendar, combine, isDemo, liveFares, pool, priceStaysFor, search, sourcesFor, STAY_CANDIDATES, staysFor, type FlightProvider, type Sources } from "./search";
 import { defaultSettings, normalize as normalizeData } from "./store.svelte";
 import { HttpError } from "./native";
 import type { Query } from "./types";
@@ -16,25 +16,42 @@ const NOW = "2026-12-01";
 const q = (o: Partial<Query> = {}): Query => ({ ...defaultQuery("EZE", NOW), destination: "MAD", ...o });
 const settings = { ...defaultSettings(), currency: "EUR" };
 
-function fake(o: Partial<Sources> = {}): Sources & { calls: string[] } {
+type Fn<T> = T | null;
+
+/** Fuentes falsas: un calendario (como Aviasales) y una de fechas exactas (como Duffel), con datos demo. */
+function fake(
+  o: { month?: Fn<NonNullable<FlightProvider["month"]>>; offers?: Fn<NonNullable<FlightProvider["exact"]>>; stays?: Sources["stays"]; rates?: Sources["rates"] } = {},
+): Sources & { calls: string[] } {
   const calls: string[] = [];
+  const month: Fn<NonNullable<FlightProvider["month"]>> =
+    o.month === undefined
+      ? async (m) => {
+          calls.push(`month ${m.month}`);
+          return demoMonth(m, m.adults + m.children.length);
+        }
+      : o.month;
+  const offers: Fn<NonNullable<FlightProvider["exact"]>> =
+    o.offers === undefined
+      ? async (s) => {
+          calls.push(`offers ${s.depart}`);
+          return demoOffers(s);
+        }
+      : o.offers;
+  const flights: FlightProvider[] = [];
+  if (month) flights.push({ id: "travelpayouts", month, anywhere: true });
+  if (offers) flights.push({ id: "duffel", exact: offers });
   return {
     calls,
-    month: async (m, n) => {
-      calls.push(`month ${m.month}`);
-      return demoMonth(m, n);
-    },
-    offers: async (s) => {
-      calls.push(`offers ${s.depart}`);
-      return demoOffers(s);
-    },
-    stays: async (s, n) => {
-      calls.push(`stays ${s.checkin}`);
-      return demoStays(s, n);
-    },
-    rates: async () => ({ EUR: 1, USD: 1.1 }),
-    ids: { month: "travelpayouts", offers: "duffel", stays: "liteapi" },
-    ...o,
+    flights,
+    stays:
+      o.stays === undefined
+        ? async (st, n) => {
+            calls.push(`stays ${st.checkin}`);
+            return demoStays(st, n);
+          }
+        : o.stays,
+    staysId: "liteapi",
+    rates: o.rates ?? (async () => ({ EUR: 1, USD: 1.1 })),
   };
 }
 
@@ -48,14 +65,16 @@ describe("search", () => {
     expect(r.flights.every((f) => f.currency === "EUR" && f.original?.currency === "USD")).toBe(true);
     expect(r.estimates.length).toBeGreaterThan(0);
     expect(r.estimates.every((t) => t.estimate && t.depart.slice(0, 7) >= "2027-11")).toBe(true);
-    expect(r.sources).toEqual(["travelpayouts"]);
+    // Las fuentes de lo encontrado (las falsas devuelven datos demo).
+    expect(r.sources).toEqual(["demo"]);
   });
 
-  it("fechas exactas usan Duffel", async () => {
+  it("fechas exactas preguntan a todas: las de fechas exactas y el mes de los calendarios", async () => {
     const src = fake();
     const r = await search(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-20" }), settings, src, undefined, NOW);
-    expect(src.calls).toEqual(["offers 2027-03-10"]);
-    expect(r.flights.every((f) => f.live)).toBe(true);
+    expect(src.calls.sort()).toEqual(["month 2027-03", "offers 2027-03-10"]);
+    expect(r.flights.some((f) => f.live)).toBe(true);
+    expect(r.flights.every((f) => f.depart.startsWith("2027-03-10") && f.ret!.startsWith("2027-03-20"))).toBe(true);
   });
 
   it("sin calendario muestrea fechas con Duffel y lo avisa", async () => {
@@ -139,14 +158,16 @@ describe("search", () => {
     expect(r.errors).toEqual(["Aviasales rejected the key (check it in Settings)"]);
   });
 
-  it("elige demo sin claves", () => {
-    expect(isDemo(defaultSettings())).toBe(true);
-    const s = { ...defaultSettings(), keys: { duffel: "", travelpayouts: "tok", liteapi: "" } };
-    expect(isDemo(s)).toBe(false);
-    const src = sourcesFor(s);
-    expect(src.month).not.toBeNull();
-    expect(src.offers).toBeNull();
-    expect(src.stays).toBeNull();
+  it("elige las fuentes segun lo prendido", () => {
+    // Fuera del APK solo andan los sitios que no necesitan navegador.
+    expect(sourcesFor(defaultSettings()).flights.map((p) => p.id)).toEqual(["jetsmart", "almundo"]);
+    expect(isDemo(defaultSettings())).toBe(false);
+    const off = { ...defaultSettings(), sites: { turismocity: false, aerolineas: false, jetsmart: false, despegar: false, almundo: false } };
+    expect(isDemo(off)).toBe(true);
+    const keyed = { ...off, keys: { duffel: "", travelpayouts: "tok", liteapi: "" } };
+    expect(sourcesFor(keyed).flights.map((p) => p.id)).toEqual(["travelpayouts"]);
+    expect(sourcesFor(keyed).stays).toBeNull();
+    expect(isDemo({ ...defaultSettings(), demo: true })).toBe(true);
   });
 
   it("pool respeta el orden y el limite", async () => {

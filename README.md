@@ -32,30 +32,32 @@ tab bar, results as a buffer with line numbers, the search summarised as a comma
 - **Filters** (applied instantly, no new search): max total, stops, max flight time, departure time
   of day, weekday, airlines to hide, hotel stars, guest rating, free cancellation; sort by price,
   duration or date.
-- **Official sources** with your own free keys: live airline fares (Duffel), the cheapest recent
-  fares per day for the calendar (Aviasales data), hotel rates (LiteAPI), ECB exchange rates. Each
-  price says where it comes from (`[live]`, `[recent]`, `[est]`, `[demo]`). See
-  [docs/sources.md](docs/sources.md).
-- **Book where it's official**: "Book on <airline>" opens the airline's site; Google Flights and
-  Google Hotels open with the route and dates filled in. "Check live price" confirms a calendar
-  fare with the airline.
+- **The Argentine sites, no account needed**: Turismo City (which aggregates the agencies),
+  Aerolíneas Argentinas, JetSMART, Despegar and Almundo, read straight from them. Each result says
+  which site it came from (`[turismocity]`, `[aerolineas]`…). If a site asks to prove you're not a
+  robot, you solve it once in the app. Optional international APIs with your own key (Duffel,
+  Aviasales, LiteAPI for hotels). See [docs/sources.md](docs/sources.md).
+- **Buy where it's sold**: "Open on <site>" goes to that site's results for those dates, "Book on
+  <airline>" to the airline. "Check live price" asks Aerolíneas, Despegar and Almundo what they sell
+  now for those dates and lists each with its link.
 - **Watch** a search: it re-checks when you open the app (twice a day at most) and shows the
   price history and how much it moved.
-- **Works without keys** in demo mode (made-up prices, clearly labeled), to try it.
-- Four themes (Neovim, Nightshade, Oxblood, Paper), any of 29 currencies, updates itself from
-  GitHub Releases.
+- **Demo mode** (made-up prices, clearly labeled) to try the interface without network.
+- Four themes (Neovim, Nightshade, Oxblood, Paper), USD, pesos (BCRA official dollar) or any of 28
+  other currencies, updates itself from GitHub Releases.
 
 ## Install
 
 Download `Tramo-X.Y.Z-android.apk` from the [latest Release](https://github.com/MartinSchubert04/Tramo/releases/latest)
 on the phone and open it. After that it updates itself.
 
-Then in **Settings → Sources** paste the keys you have (all free to get; links in the app):
+It works right away with the Argentine sites. Optionally, in **Settings → APIs** add keys (free
+to get, links in the app):
 
-| Key | Unlocks |
+| Key | Adds |
 |---|---|
-| Aviasales Data API (Travelpayouts) | The calendar: ranges, flexible dates, Anywhere |
-| Duffel | Live airline fares for exact dates and "Check live price" |
+| Aviasales Data API (Travelpayouts) | International calendar and "Anywhere" |
+| Duffel | Live fares from airlines worldwide |
 | LiteAPI | Hotels for Flight + stay and Stay |
 
 ## Development

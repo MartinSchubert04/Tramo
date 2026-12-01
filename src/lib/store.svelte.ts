@@ -21,6 +21,7 @@ export function defaultSettings(): Settings {
     nationality: "AR",
     home: "BUE",
     keys: { duffel: "", travelpayouts: "", liteapi: "" },
+    sites: { turismocity: true, aerolineas: true, jetsmart: true, despegar: true, almundo: true },
     demo: false,
   };
 }
@@ -28,7 +29,12 @@ export function defaultSettings(): Settings {
 export function normalize(raw: unknown): Data {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Data>;
   const s = defaultSettings();
-  const settings: Settings = { ...s, ...(r.settings ?? {}), keys: { ...s.keys, ...(r.settings?.keys ?? {}) } };
+  const settings: Settings = {
+    ...s,
+    ...(r.settings ?? {}),
+    keys: { ...s.keys, ...(r.settings?.keys ?? {}) },
+    sites: { ...s.sites, ...(r.settings?.sites ?? {}) },
+  };
   return {
     settings,
     draft: r.draft ? normalizeQuery(r.draft) : defaultQuery(settings.home),

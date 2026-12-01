@@ -5,8 +5,9 @@ two plugins for what the WebView lacks. Same approach as GymTrack and Haze's mob
 
 | Need | In the browser (`npm run dev`) | In the APK |
 |---|---|---|
-| Calling the travel APIs (no CORS) | Vite's proxy (`/proxy/<api>/…`) | `plugin-http`, allowed only to the four API hosts (`capabilities/default.json`) |
+| Calling the travel APIs and direct sites (no CORS) | Vite's proxy (`/proxy/<api>/…`) | `plugin-http`, allowed only to the hosts in `capabilities/default.json` |
 | Opening a booking link | `window.open` | `plugin-opener` (the phone's browser) |
+| Sites behind anti-bots (Turismo City, Aerolíneas, Despegar) | Not available | `Scraper.kt` (`window.TramoScraper`): a hidden WebView per site behind the app, with `src/lib/sites/hook.ts` injected at document start (`WebViewCompat.addDocumentStartJavaScript`) to capture the JSON the page receives; `show()` brings it to the front with a Done bar to solve a captcha or sign in once (cookies persist). See docs/sources.md |
 | Updates | — | `Updater.kt` (exposed to the WebView as `window.TramoUpdater`): reads `latest-android.json` from the latest Release, downloads the APK, checks its sha256 and installs it with `PackageInstaller` (`REQUEST_INSTALL_PACKAGES`). `src/lib/updater.svelte.ts` drives it like Haze: on start it checks quietly and downloads a new version on its own (a toast says when it's ready); Settings → Update checks, follows the download and installs |
 | Storage | The browser's localStorage | The WebView's localStorage, inside the app's data |
 
@@ -24,7 +25,8 @@ src-tauri/
   gen/android/           the Android Studio project (committed). Edited by hand:
                          app/build.gradle.kts (release signing, no lint on release),
                          AndroidManifest.xml (REQUEST_INSTALL_PACKAGES, InstallResult, adjustResize),
-                         MainActivity.kt (edge to edge, TramoUpdater), Updater.kt (from GymTrack),
+                         MainActivity.kt (edge to edge, TramoUpdater, TramoScraper), Updater.kt (from
+                         GymTrack), Scraper.kt (the WebView sites),
                          values*/themes.xml and tramo_colors.xml (dark window and splash),
                          ic_launcher_background (black adaptive icon)
 ```

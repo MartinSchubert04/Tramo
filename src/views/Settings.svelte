@@ -1,13 +1,15 @@
 <script lang="ts">
-  // Ajustes: las claves de cada fuente (con donde sacarlas y que da cada una), moneda, aeropuerto
-  // de casa, nacionalidad, tema y actualizaciones. Las claves quedan solo en el celular.
+  // Ajustes: los sitios argentinos (prenderlos, apagarlos, abrirlos para iniciar sesion o pasar un
+  // captcha), las claves de las APIs opcionales, moneda, aeropuerto de casa, nacionalidad, tema y
+  // actualizaciones. Las claves y las sesiones quedan solo en el celular.
   import { ExternalLink, Eye, EyeOff, Download } from "@lucide/svelte";
   import Picker from "../components/Picker.svelte";
   import { CURRENCIES } from "../lib/fx";
   import { nav } from "../lib/nav.svelte";
   import { openUrl } from "../lib/native";
   import { COUNTRIES, place } from "../lib/places";
-  import { isDemo } from "../lib/search";
+  import { isDemo, SITES, siteOn } from "../lib/search";
+  import { canScrape, showSite } from "../lib/sites/scraper";
   import { app } from "../lib/store.svelte";
   import { applyTheme, THEMES } from "../lib/ui.svelte";
   import { canUpdate, checkUpdate, update } from "../lib/updater.svelte";
@@ -17,14 +19,14 @@
     {
       id: "travelpayouts",
       name: "Aviasales Data API",
-      gives: "Calendar: the cheapest fares people found in the last days, for every day up to ~11 months ahead. Needed for ranges, flexible dates and Anywhere.",
+      gives: "Calendar from Aviasales (international routes) and the only source for Anywhere.",
       url: "https://www.travelpayouts.com/",
       hint: "Free: sign up, join the Aviasales program, copy the API token from your profile.",
     },
     {
       id: "duffel",
       name: "Duffel",
-      gives: "Live fares straight from the airlines for exact dates, and Check live price on any result.",
+      gives: "Live fares from airlines worldwide (NDC and GDS) for exact dates.",
       url: "https://app.duffel.com/join",
       hint: "Searching is free. Use a duffel_live_ token for real fares (duffel_test_ returns a test airline).",
     },
@@ -53,10 +55,32 @@
 </header>
 
 <div class="page">
-  <h3 class="section">sources</h3>
+  <h3 class="section">sites</h3>
   {#if isDemo(s)}
-    <div class="notice warn">{s.demo ? "Demo data is on: every search uses made-up prices." : "No keys yet: searches use demo data. Add at least one key for real prices."}</div>
+    <div class="notice warn">{s.demo ? "Demo data is on: every search uses made-up prices." : "Every source is off: searches use demo data."}</div>
   {/if}
+  <p class="dim small intro">Read straight from each site, no account needed. If one asks to prove you're not a robot or to sign in, open it here once: the session stays on the phone.</p>
+  <div class="buf">
+    {#each SITES as site, i (site.id)}
+      <div class="line site">
+        <span class="ln">{i + 1}</span>
+        <span class="body">
+          <span class="val">{site.name}</span>
+          <span class="sub">{site.gives}</span>
+          {#if site.browser && !canScrape()}<span class="sub warn">Only in the Android app</span>{/if}
+        </span>
+        <span class="acts">
+          {#if site.browser && canScrape()}
+            <button class="btn" onclick={() => showSite(site.id, site.url, site.name)}>Open</button>
+          {/if}
+          <input type="checkbox" aria-label="Use {site.name}" bind:checked={app.data.settings.sites[site.id]} />
+        </span>
+      </div>
+    {/each}
+  </div>
+  <p class="dim small">{SITES.filter((x) => siteOn(s, x.id)).length} of {SITES.length} sites in use. Flybondi isn't here: its site was down when this was built.</p>
+
+  <h3 class="section">apis (optional)</h3>
   {#each SOURCES as src (src.id)}
     <div class="source">
       <div class="row">
@@ -81,7 +105,7 @@
     </div>
   {/each}
   <label class="row toggle">
-    <span class="grow">Use demo data <span class="dim">(ignore the keys)</span></span>
+    <span class="grow">Use demo data <span class="dim">(ignore sites and keys)</span></span>
     <input type="checkbox" bind:checked={app.data.settings.demo} />
   </label>
 
@@ -151,6 +175,22 @@
 {/if}
 
 <style>
+  .intro {
+    margin: 0 2px 10px;
+  }
+  .site .val,
+  .site .sub {
+    display: block;
+  }
+  .site .sub {
+    white-space: normal;
+  }
+  .site .acts {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .site input,
   .source {
     padding: 12px;
     margin-bottom: 10px;
@@ -175,11 +215,6 @@
   .toggle {
     min-height: 44px;
     padding: 0 2px;
-  }
-  .toggle input {
-    width: 20px;
-    height: 20px;
-    accent-color: var(--accent);
   }
   .select {
     max-width: 170px;

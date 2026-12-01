@@ -2,10 +2,11 @@
 
 Tramo: a phone app to find the cheapest way to travel, as a flight, a stay, or both. Give it an
 origin and a destination (or "anywhere"), exact dates, a date range or "the next N months" (up to
-two years), filter however you like, and it ranks the options. Prices come from official APIs
-(airlines through Duffel, Aviasales' fare data, LiteAPI hotels, ECB exchange rates); every result
-links to the airline's own site to book. Svelte 5 + Vite with Ethereon's Neovim look, shipped as
-an Android APK built with Tauri 2, with Haze's in-app updates from GitHub Releases.
+two years), filter however you like, and it ranks the options. Prices come from the Argentine
+sites people use (Turismo City, Aerolíneas Argentinas, JetSMART, Despegar, Almundo), read straight
+from them without an account, plus optional international APIs with a key (Duffel, Aviasales,
+LiteAPI). Svelte 5 + Vite with Ethereon's Neovim look, shipped as an Android APK built with Tauri 2,
+with Haze's in-app updates from GitHub Releases.
 
 ## Where each decision lives
 
@@ -13,7 +14,7 @@ an Android APK built with Tauri 2, with Haze's in-app updates from GitHub Releas
 |---|---|
 | What the app does and how to run it | `README.md` |
 | Stages, what's missing, discarded alternatives | `docs/PLAN.md` |
-| Which API gives what, keys, limits, request shapes | `docs/sources.md` |
+| Which site or API gives what, how each is read, how to fix one that changed | `docs/sources.md` |
 | How the interface should look | `DESIGN.md` |
 | The APK: plugins, build, CI, signing, updates | `docs/android.md` |
 | What each module does | header comment of each file in `src/lib/`, `src/components/`, `src/views/` |
@@ -27,6 +28,8 @@ npm test         # vitest (src/lib/**/*.test.ts), no network
 npm run coverage # vitest with coverage of src/lib (what the README badge shows)
 npm run build    # production build in dist/
 npm run places   # regenerate src/lib/places.data.json from OurAirports
+node scripts/sniff.mjs <url>             # what JSON a site's page requests (headless Chrome on :9222)
+node scripts/site.mjs <url> <pattern>    # the APK's HOOK in Chrome: captures, plus a run() of your JS
 npm run android:apk   # debug APK for arm64 (needs ANDROID_HOME and NDK_HOME, see docs/android.md)
 ```
 
@@ -43,8 +46,14 @@ The emulator is slow (time and tokens): don't use it by default.
   with demo data (no keys), driven with `scripts/cdp.mjs`:
   `chrome --headless=new --remote-debugging-port=9222 --window-size=412,915 --force-device-scale-factor=2 http://localhost:5173`
   then `node scripts/cdp.mjs eval "<js>"` and `node scripts/cdp.mjs shot shot.png`.
-- **Only on the emulator or a phone**: things that depend on the APK (plugin-http, opening links,
-  the updater, the Back button), or when the person asks.
+- **Only on the emulator or a phone**: things that depend on the APK (the WebView sites, plugin-http,
+  opening links, the updater, the Back button), or when the person asks. The WebView sites can be
+  tried in desktop Chrome with `scripts/site.mjs` first.
+- **Don't run the emulator or local APK builds on Martin's PC by default.** In December 2026 the
+  emulator plus a local `tauri android build` (cargo, Gradle and Kotlin daemons) plus headless
+  Chrome used up all virtual memory and froze it. The APK is built by `android.yml` on every push;
+  read that run instead. If a device test is truly needed, ask first, run one heavy thing at a
+  time, and afterwards stop the Gradle daemons and `cargo clean`.
 
 ## Versions: commit, tag and push
 
@@ -77,13 +86,17 @@ src/lib/                  logic without UI (tested with vitest)
   types.ts                data model: Query, Flight, Stay, Trip, SearchResult, Settings, Watch
   search.ts               the orchestrator: which source for what, month scan, stays for the best
                           flights, currency, seasonal estimates; combine() builds trips per filters
-  providers/              one file per source: travelpayouts.ts (month calendar), duffel.ts (live
-                          offers), liteapi.ts (hotels), demo.ts (made-up data, no keys)
+  sites/                  Argentine sites, no key: turismocity.ts, aerolineas.ts, despegar.ts
+                          (WebView), jetsmart.ts, almundo.ts (direct HTTP); scraper.ts (bridge to
+                          Scraper.kt), hook.ts (script injected in their pages), legs.ts (pairing
+                          one-way legs into round trips), fixtures/ (real trimmed responses)
+  providers/              optional APIs with a key: travelpayouts.ts (month calendar), duffel.ts
+                          (live offers), liteapi.ts (hotels); demo.ts (made-up data)
   filters.ts              filters and sorting, applied after searching (no refetch)
   dates.ts                YYYY-MM-DD in UTC, months to scan, the ~330-day sale limit
   query.ts                defaults, validation, the ":trip EZE MAD ..." command line, normalize()
   places.ts               airports and city codes (places.data.json) and the Telescope-style search
-  fx.ts                   ECB rates through Frankfurter, cached 12 h
+  fx.ts                   ECB rates (Frankfurter) and the BCRA's official dollar for ARS, cached 12 h
   links.ts                official airline sites, Google Flights and Google Hotels links
   native.ts               browser vs APK: HTTP (Vite proxy or plugin-http), opening links
   store.svelte.ts         settings, draft, recent, watches in localStorage; normalize() for old data
@@ -96,20 +109,26 @@ src/components/           reusable pieces: Sheet (floating window), Picker (Tele
                           TripLine, TripSheet, FilterSheet, WhenSheet, TravellersSheet, StatusLine
 src/views/                one per tab: Search, Results, Watch, Settings
 src/styles/               themes.css (Ethereon's Neovim theme and palettes), base.css (shared pieces)
-scripts/places.mjs        builds the airport list; cdp.mjs drives headless Chrome
-src-tauri/                the Android app (Tauri 2): plugins only, gen/android committed (docs/android.md)
+scripts/places.mjs        builds the airport list; cdp.mjs drives headless Chrome; sniff.mjs and
+                          site.mjs inspect a site's requests and test an adapter
+src-tauri/                the Android app (Tauri 2): plugins, and gen/android committed with Updater.kt
+                          and Scraper.kt (the WebView sites) (docs/android.md)
 .github/workflows/        ci.yml (check + tests + build, coverage badge), android.yml (APK, Release on tags)
 ```
 
 ## Project rules
 
-- **Official sources only.** Prices come from documented APIs with the person's own keys
-  (`docs/sources.md`), never from scraping. A new source = one file in `providers/` with a pure
-  parser (tested with a fixture of the documented response) plus its slot in `Sources`.
+- **One adapter per site.** What Tramo knows about a site (URLs, patterns, fields) lives only in its
+  file in `sites/` (or `providers/` for keyed APIs), with a pure parser tested against a trimmed real
+  response in `fixtures/`. A new source = that file plus one line in `sourcesFor` (and `SITES`).
+- **Read like a person would.** One page load per site to get its session, then its own API from
+  inside that page; one site's requests one at a time (`serial`). No captcha solvers: a challenge
+  is solved once by the person (Settings → Sites → Open, or Verify in Results).
 - **Say where each price comes from.** Live airline fares, recent cached fares, estimates and demo
   data are labeled as such in the UI; an estimate is never shown as a price.
-- **Keys stay on the phone.** They live in Settings (localStorage inside the app's data) and are
-  only sent to their own API. Never commit a key, never log one.
+- **Keys and sessions stay on the phone.** Keys live in Settings (localStorage inside the app's
+  data) and are only sent to their own API; site cookies live in the WebView's CookieManager.
+  Never commit a key, never log one.
 - **Filters don't refetch.** Anything that can be decided after searching goes in `filters.ts` or
   `combine()`; only what the APIs need (direct only, minimum stars) goes into requests.
 - **Old data must keep loading.** A new field gets a default in `normalize()` (`store.svelte.ts`,

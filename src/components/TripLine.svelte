@@ -2,14 +2,16 @@
   // Una linea del buffer de resultados: numero en el margen, ruta y fechas, aerolinea y escalas,
   // el hotel si hay, y el total a la derecha. La etiqueta dice de donde sale el precio.
   import { day, duration, money, stops } from "../lib/format";
-  import type { Trip } from "../lib/types";
+  import type { SourceId, Trip } from "../lib/types";
+
+  const TAG: Partial<Record<SourceId, string>> = { turismocity: "turismocity", aerolineas: "aerolineas", jetsmart: "jetsmart", despegar: "despegar", almundo: "almundo", duffel: "live", travelpayouts: "recent", liteapi: "hotel" };
 
   let { trip, n, best = false, onopen }: { trip: Trip; n: number; best?: boolean; onopen: () => void } = $props();
 
   const f = $derived(trip.flight);
-  const tag = $derived(
-    trip.estimate ? ["est", "warn"] : (f ?? trip.stay)?.source === "demo" ? ["demo", "dim"] : f && !f.live ? ["recent", "muted"] : ["live", "ok"],
-  );
+  // De donde sale el precio: estimacion, demo, o el sitio (verde si es lo que vende ahora).
+  const src = $derived((f ?? trip.stay)?.source ?? "demo");
+  const tag = $derived(trip.estimate ? ["est", "warn"] : src === "demo" ? ["demo", "dim"] : [TAG[src] ?? src, f && !f.live ? "muted" : "ok"]);
 </script>
 
 <button class="line trip" class:cur={best} onclick={onopen}>

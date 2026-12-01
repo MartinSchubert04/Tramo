@@ -15,9 +15,11 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
   }
 
-  // Actualizaciones desde GitHub (Updater.kt): el WebView lo ve como window.TramoUpdater.
+  // Actualizaciones desde GitHub (Updater.kt) y los sitios argentinos (Scraper.kt): el WebView los
+  // ve como window.TramoUpdater y window.TramoScraper.
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.addJavascriptInterface(Updater(this, webView), "TramoUpdater")
+    webView.addJavascriptInterface(Scraper(this, webView), "TramoScraper")
   }
 }

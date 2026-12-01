@@ -1,7 +1,8 @@
-// Cliente minimo de DevTools: node cdp.mjs eval "<js>" | shot <png> | logs <segundos>
+// Cliente minimo de DevTools (de GymTrack): node cdp.mjs eval "<js>" | shot <png> | logs <segundos>
+// Puerto 9222 por defecto; CDP_PORT=9223 para el WebView del emulador (adb forward).
 import { writeFileSync } from "node:fs";
 const [mode, arg] = process.argv.slice(2);
-const pages = await (await fetch("http://localhost:9222/json")).json();
+const pages = await (await fetch(`http://localhost:${process.env.CDP_PORT ?? 9222}/json`)).json();
 const ws = new WebSocket(pages.find((p) => p.type === "page").webSocketDebuggerUrl);
 let id = 0;
 const pending = new Map();

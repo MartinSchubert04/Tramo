@@ -8,6 +8,7 @@ import { demoMonth, demoOffers, demoStays } from "./providers/demo";
 import { command, defaultQuery, normalize, problem, title } from "./query";
 import { calendar, combine, isDemo, liveFares, pool, priceStaysFor, search, sourcesFor, STAY_CANDIDATES, staysFor, type Sources } from "./search";
 import { defaultSettings, normalize as normalizeData } from "./store.svelte";
+import { HttpError } from "./native";
 import type { Query } from "./types";
 import { duration, isoMinutes, money, stops } from "./format";
 
@@ -118,9 +119,24 @@ describe("search", () => {
       undefined,
       NOW,
     );
-    expect(r.errors.length).toBe(2);
+    expect(r.errors.length).toBe(1);
     expect(r.errors[0]).toMatch(/token invalid/);
     expect(r.notes[0]).toMatch(/exchange rates/);
+  });
+
+  it("un error de clave en todos los meses sale una sola vez", async () => {
+    const r = await search(
+      q({ horizon: 6 }),
+      settings,
+      fake({
+        month: async () => {
+          throw new HttpError(401, "Aviasales rejected the key (check it in Settings)");
+        },
+      }),
+      undefined,
+      NOW,
+    );
+    expect(r.errors).toEqual(["Aviasales rejected the key (check it in Settings)"]);
   });
 
   it("elige demo sin claves", () => {

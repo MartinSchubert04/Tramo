@@ -11,6 +11,7 @@
 import { addDays, addMonths, diffDays, fits, month, sampleCheckins, scanMonths, today } from "./dates";
 import { passes } from "./filters";
 import { convert, rates, type Rates } from "./fx";
+import { HttpError } from "./native";
 import { place } from "./places";
 import { demoMonth, demoOffers, demoStays } from "./providers/demo";
 import { duffelOffers, type DuffelSearch } from "./providers/duffel";
@@ -121,7 +122,13 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
     at: Date.now(),
   };
   const used = new Set<SourceId>();
-  const fail = (what: string, e: unknown) => result.errors.push(`${what}: ${(e as Error).message ?? e}`);
+  // Un mismo error en varios meses (una clave mala) sale una sola vez; uno de clave, sin el mes.
+  const fail = (what: string, e: unknown) => {
+    const msg = (e as Error).message ?? String(e);
+    if (result.errors.some((x) => x.endsWith(msg))) return;
+    const keyError = e instanceof HttpError && (e.status === 401 || e.status === 403);
+    result.errors.push(keyError ? msg : `${what}: ${msg}`);
+  };
 
   let table: Rates = {};
   try {

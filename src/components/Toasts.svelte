@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Avisos abajo, encima de la statusline, como nvim-notify. Se borran deslizandolos al costado.
+  // Avisos abajo, encima de las pestañas, como nvim-notify. Se borran deslizandolos al costado.
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
   import { Check, Info, LoaderCircle, TriangleAlert } from "@lucide/svelte";

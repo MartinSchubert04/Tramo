@@ -1,6 +1,6 @@
 <script lang="ts">
-  // La app: una pantalla por pestaña, la statusline abajo, avisos y confirmaciones.
-  import StatusLine from "./components/StatusLine.svelte";
+  // La app: una pantalla por pestaña, las pestañas abajo, avisos y confirmaciones.
+  import TabBar from "./components/TabBar.svelte";
   import Toasts from "./components/Toasts.svelte";
   import Confirm from "./components/Confirm.svelte";
   import Search from "./views/Search.svelte";
@@ -21,6 +21,6 @@
   <Settings />
 {/if}
 
-<StatusLine />
+<TabBar />
 <Toasts />
 {#if confirmState.open}<Confirm />{/if}

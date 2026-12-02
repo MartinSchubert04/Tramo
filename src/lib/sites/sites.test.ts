@@ -2,13 +2,15 @@
 // capturadas con scripts/site.mjs el 2026-12-01): que se lean bien precios, fechas, escalas y
 // links, y que se armen los ida y vuelta. No salen a la red.
 import { describe, expect, it } from "vitest";
+import { place } from "../places";
 import { defaultQuery } from "../query";
 import type { ExactQuery, MonthQuery } from "../types";
-import { arApi, arLegs, arLink, type ArCalendar } from "./aerolineas";
-import { almundoLink, almundoPath, localTime, parseAlmundo, type AlmundoCluster } from "./almundo";
+import { arApi, arLegs, arLink, isThrottled, nextSlot, type ArCalendar, type Pace } from "./aerolineas";
+import { almundoHotelsLink, almundoHotelsPath, almundoLink, almundoPath, localTime, parseAlmundo, parseHotels, pickCity, rooms, type AHotel, type AlmundoCluster } from "./almundo";
 import { despegarLink, parseDespegar } from "./despegar";
 import ar from "./fixtures/aerolineas.json";
 import al from "./fixtures/almundo.json";
+import alHotels from "./fixtures/almundo-hotels.json";
 import de from "./fixtures/despegar.json";
 import jsBack from "./fixtures/jetsmart-back.json";
 import jsOut from "./fixtures/jetsmart-out.json";
@@ -85,6 +87,69 @@ describe("aerolineas", () => {
       expect(f.price).toBeGreaterThan(2_000_000);
     }
     expect(arLegs(cal, "0", 2)[0].price).toBe(2 * 1536732);
+  });
+});
+
+describe("aerolineas: ritmo de consultas", () => {
+  it("deja 4 seguidas y despues una cada 6 segundos", () => {
+    let p: Pace = { tokens: 4, at: 0 };
+    const waits: number[] = [];
+    let now = 1_000;
+    for (let i = 0; i < 7; i++) {
+      const r = nextSlot(p, now);
+      waits.push(r.wait);
+      now += r.wait;
+      p = r.pace;
+    }
+    expect(waits).toEqual([0, 0, 0, 0, 6000, 6000, 6000]);
+  });
+
+  it("se recarga con el tiempo, hasta 4", () => {
+    expect(nextSlot({ tokens: 0, at: 0 }, 12_000)).toEqual({ wait: 0, pace: { tokens: 1, at: 12_000 } });
+    expect(nextSlot({ tokens: 0, at: 0 }, 600_000).pace.tokens).toBe(3);
+    expect(nextSlot({ tokens: 0, at: 0 }, 3_000).wait).toBe(3000);
+  });
+
+  it("reconoce el freno de la API", () => {
+    expect(isThrottled(new Error("Failed to fetch"))).toBe(true);
+    expect(isThrottled(new Error("HTTP 401 Unauthorized"))).toBe(false);
+  });
+});
+
+describe("almundo: hoteles", () => {
+  const s = { place: place("BRC")!, checkin: "2027-03-10", checkout: "2027-03-15", adults: 2, children: [], rooms: 1, minStars: 0 };
+
+  it("reparte viajeros en habitaciones", () => {
+    expect(rooms(2, [], 1)).toBe("2");
+    expect(rooms(3, [7], 2)).toBe("2-7!1");
+    expect(rooms(1, [], 3)).toBe("1");
+  });
+
+  it("elige la ciudad del pais del autocompletado", () => {
+    const groups = [
+      { group: "city", entities: [{ id: "NEW716", name: "Buenos Aires, Argentina", country_code: "ARG" }, { id: "NEW9", name: "Buenos Aires, Colombia", country_code: null }] },
+      { group: "hotel", entities: [{ id: "1", name: "Hotel, Buenos Aires, Argentina", country_code: null }] },
+    ];
+    expect(pickCity(groups, "Colombia")).toBe("NEW9");
+    expect(pickCity(groups, "Perú")).toBe("NEW716");
+    expect(pickCity([], "Argentina")).toBeNull();
+  });
+
+  it("arma la API y el link en pesos", () => {
+    expect(almundoHotelsPath("NEW677", "San Carlos de Bariloche, Argentina", s)).toBe(
+      "/hotels/results/api/search/NEW677?id=NEW677&name=san-carlos-de-bariloche&date=2027-03-10,2027-03-15&rooms=2&type=CITY&brand=almundo&currencyCode=ARS&isLanding=false",
+    );
+    expect(almundoHotelsLink("NEW677", "San Carlos de Bariloche", s)).toBe(
+      "https://almundo.com.ar/hotels/results/san-carlos-de-bariloche-new677?date=2027-03-10,2027-03-15&rooms=2&type=CITY&brand=almundo&currencyCode=ARS",
+    );
+  });
+
+  it("lee el precio final (con cargos) y deja afuera los que no tienen tarifa", () => {
+    const list = parseHotels(alHotels as { hotels: AHotel[] }, s, 5, "link");
+    expect(list.map((h) => h.name)).toEqual(["Soft Bariloche", "Gran Hotel Panamericano", "Alma Del Lago Suites & Spa"]);
+    expect(list[2]).toMatchObject({ source: "almundo", price: 1683154, currency: "ARS", stars: 5, nights: 5, board: "Desayuno", refundable: true, link: "link" });
+    expect(list[0].board).toBe("Solo habitación");
+    expect(parseHotels(alHotels as { hotels: AHotel[] }, { ...s, minStars: 4 }, 5, "").map((h) => h.stars)).toEqual([5]);
   });
 });
 

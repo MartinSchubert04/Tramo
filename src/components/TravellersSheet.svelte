@@ -13,13 +13,13 @@
 
 <Sheet title="Viajeros" {onclose}>
   <div class="row line-ish">
-    <span class="grow k">adultos</span>
+    <span class="grow">Adultos</span>
     <Stepper bind:value={query.adults} min={1} max={9} label="adultos" />
   </div>
 
   {#each query.children as _, i (i)}
     <div class="row line-ish">
-      <span class="grow k">menor {i + 1} <span class="dim">edad</span></span>
+      <span class="grow">Menor {i + 1} <span class="dim">edad</span></span>
       <Stepper bind:value={query.children[i]} min={0} max={17} label="edad del menor {i + 1}" />
       <button class="icon-btn" aria-label="Sacar al menor {i + 1}" onclick={() => (query.children = query.children.filter((_, j) => j !== i))}><X size={16} /></button>
     </div>
@@ -30,7 +30,7 @@
 
   {#if needsStay(query)}
     <div class="row line-ish">
-      <span class="grow k">habitaciones</span>
+      <span class="grow">Habitaciones</span>
       <Stepper bind:value={query.rooms} min={1} max={query.adults} label="habitaciones" />
     </div>
   {/if}

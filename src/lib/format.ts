@@ -18,14 +18,6 @@ export function duration(min: number | null): string {
   return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
 
-/** "PT13H5M" (ISO 8601, como lo da Duffel) → 785. */
-export function isoMinutes(s: string | null | undefined): number | null {
-  if (!s) return null;
-  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/.exec(s);
-  if (!m) return null;
-  return Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
-}
-
 const utc = (s: string) => new Date(`${s.slice(0, 10)}T00:00:00Z`);
 
 /** "2027-03-10" → "mié 10 mar". */
@@ -56,6 +48,9 @@ export function stops(n: number | null): string {
   if (n == null) return "";
   return n === 0 ? "directo" : n === 1 ? "1 escala" : `${n} escalas`;
 }
+
+/** Un contador chico para un globito: "7", "999+". */
+export const badge = (n: number) => (n > 999 ? "999+" : String(n));
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

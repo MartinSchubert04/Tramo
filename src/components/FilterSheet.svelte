@@ -89,14 +89,6 @@
       </div>
     </div>
     <div class="field">
-      <span>puntaje de huéspedes, como mínimo</span>
-      <div class="chips">
-        {#each [0, 7, 8, 9] as r (r)}
-          <button class="chip" class:on={filters.minRating === r} onclick={() => (filters.minRating = r)}>{r ? `${r}+` : "Cualquiera"}</button>
-        {/each}
-      </div>
-    </div>
-    <div class="field">
       <span>cancelación</span>
       <div class="chips">
         <button class="chip" class:on={filters.refundable} onclick={() => (filters.refundable = !filters.refundable)}>Solo con cancelación gratis</button>

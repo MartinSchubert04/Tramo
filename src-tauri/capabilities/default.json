@@ -1,22 +1,20 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "default",
-  "description": "Permisos de la pantalla de la app: HTTP solo a las APIs y sitios de viajes y de cambio, y abrir links",
+  "description": "Permisos de la pantalla de la app: HTTP solo a los sitios de viajes y las cotizaciones, abrir links y avisar con notificaciones",
   "windows": ["main"],
   "permissions": [
     "core:default",
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://api.duffel.com/*" },
-        { "url": "https://api.travelpayouts.com/*" },
-        { "url": "https://api.liteapi.travel/*" },
         { "url": "https://api.frankfurter.dev/*" },
         { "url": "https://api.bcra.gob.ar/*" },
         { "url": "https://origin.jsrtff.it.jetsm.art/*" },
         { "url": "https://almundo.com.ar/*" }
       ]
     },
+    "notification:default",
     {
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "https://*" }]

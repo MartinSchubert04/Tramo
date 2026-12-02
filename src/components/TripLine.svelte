@@ -1,83 +1,114 @@
 <script lang="ts">
-  // Una linea del buffer de resultados: numero en el margen, ruta y fechas, aerolinea y escalas,
-  // el hotel si hay, y el total a la derecha. La etiqueta dice de donde sale el precio.
+  // Un resultado: tarjeta con la ruta (o el hotel), las fechas y noches, aerolinea, escalas y
+  // duracion, el hotel si hay, y el total a la derecha. Abajo, de donde sale el precio (el sitio,
+  // "estimado" o "ejemplo") y si es el mas barato.
+  import { cityOf } from "../lib/places";
   import { day, duration, money, stops } from "../lib/format";
-  import type { SourceId, Trip } from "../lib/types";
+  import { siteName } from "../lib/search";
+  import type { Trip } from "../lib/types";
 
-  const TAG: Partial<Record<SourceId, string>> = { turismocity: "turismocity", aerolineas: "aerolineas", jetsmart: "jetsmart", despegar: "despegar", almundo: "almundo", duffel: "en vivo", travelpayouts: "reciente", liteapi: "hotel" };
-
-  let { trip, n, best = false, onopen }: { trip: Trip; n: number; best?: boolean; onopen: () => void } = $props();
+  let { trip, best = false, onopen }: { trip: Trip; best?: boolean; onopen: () => void } = $props();
 
   const f = $derived(trip.flight);
-  // De donde sale el precio: estimacion, demo, o el sitio (verde si es lo que vende ahora).
   const src = $derived((f ?? trip.stay)?.source ?? "demo");
-  const tag = $derived(trip.estimate ? ["estimado", "warn"] : src === "demo" ? ["ejemplo", "dim"] : [TAG[src] ?? src, f && !f.live ? "muted" : "ok"]);
+  // Verde si es lo que vende el sitio ahora; gris si es una tarifa vista hace poco (calendario).
+  const tag = $derived(trip.estimate ? ["Estimado", "warn"] : src === "demo" ? ["Ejemplo", ""] : [siteName(src), f && !f.live ? "" : "ok"]);
+  const dates = $derived(
+    [day(trip.depart) + (trip.ret ? ` → ${day(trip.ret)}` : ""), trip.nights != null ? `${trip.nights} ${trip.nights === 1 ? "noche" : "noches"}` : ""].filter(Boolean).join(" · "),
+  );
+  const flightLine = $derived(
+    f
+      ? [f.airlineName, stops(f.stops) + (f.returnStops != null && f.returnStops !== f.stops ? ` / ${stops(f.returnStops)}` : ""), f.minutes ? duration(f.minutes) : ""].filter(Boolean).join(" · ")
+      : "",
+  );
 </script>
 
-<button class="line trip" class:cur={best} onclick={onopen}>
-  <span class="ln">{n}</span>
-  <span class="body">
-    <span class="top">
-      {#if f}<span class="code">{f.origin}</span><span class="op">{" → "}</span><span class="code">{f.destination}</span>{:else if trip.stay}<span class="s">{trip.stay.name}</span>{/if}
-      {" "}<span class="tag {tag[1]}">[{tag[0]}]</span>
+<button class="card trip" class:best onclick={onopen}>
+  <span class="main">
+    <span class="route">
+      {#if f}{cityOf(f.origin)} → {cityOf(f.destination)}{:else if trip.stay}{trip.stay.name}{/if}
     </span>
-    <span class="sub">
-      {day(trip.depart)}{#if trip.ret}<span class="op">{" → "}</span>{day(trip.ret)}{/if}{#if trip.nights != null}<span class="dim">{` · ${trip.nights} n`}</span>{/if}
+    <span class="sub">{dates}</span>
+    {#if f}<span class="sub">{flightLine}</span>{/if}
+    {#if trip.stay}
+      <span class="sub">{f ? `${trip.stay.name} ` : ""}<span class="stars">{"★".repeat(trip.stay.stars)}</span>{trip.stay.board ? ` · ${trip.stay.board}` : ""}</span>
+    {/if}
+    <span class="tags">
+      {#if best}<span class="pill best">El más barato</span>{/if}
+      <span class="pill {tag[1]}">{tag[0]}</span>
     </span>
-    {#if f}
-      <span class="sub"><span class="k">{f.airlineName}</span>{` · ${stops(f.stops)}`}{#if f.returnStops != null && f.returnStops !== f.stops}{` / ${stops(f.returnStops)}`}{/if}{#if f.minutes}{` · ${duration(f.minutes)}`}{/if}</span>
-    {/if}
-    {#if trip.stay && f}
-      <span class="sub"><span class="s">{trip.stay.name}</span> <span class="n">{"★".repeat(trip.stay.stars)}</span></span>
-    {/if}
   </span>
   <span class="price">
-    <span class="total num" class:best>{money(trip.total, trip.currency)}</span>
+    <span class="total num">{money(trip.total, trip.currency)}</span>
     {#if trip.flightPrice != null && trip.stayPrice != null}
-      <span class="split dim num">{Math.round(trip.flightPrice)} + {Math.round(trip.stayPrice)}</span>
+      <span class="split num">vuelo {Math.round(trip.flightPrice).toLocaleString("es-AR")}</span>
+      <span class="split num">hotel {Math.round(trip.stayPrice).toLocaleString("es-AR")}</span>
     {/if}
   </span>
 </button>
 
 <style>
   .trip {
-    align-items: start;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    text-align: left;
   }
-  .trip .ln {
-    padding-top: 1px;
+  .trip:active {
+    background: var(--hover);
   }
-  .top,
+  .trip.best {
+    border-color: color-mix(in srgb, var(--cheap) 55%, transparent);
+  }
+  .main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .route {
+    font-weight: 700;
+    color: var(--text);
+  }
+  .route,
   .sub {
-    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .sub {
-    color: var(--text-2);
     font-size: 12px;
+    color: var(--text-2);
   }
-  .code {
+  .stars {
     color: var(--syn-num);
-    font-weight: 700;
   }
-  .tag {
-    font-size: 11px;
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
   }
   .price {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 2px;
+    flex: none;
   }
   .total {
+    font-size: 15px;
     font-weight: 700;
     white-space: nowrap;
   }
-  .total.best {
+  .best .total {
     color: var(--cheap);
   }
   .split {
     font-size: 11px;
+    color: var(--text-3);
   }
 </style>

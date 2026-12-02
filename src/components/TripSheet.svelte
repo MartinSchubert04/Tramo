@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Detalle de un viaje: de donde sale cada precio, los tramos del vuelo, el hotel (y los demas
-  // hoteles para esas fechas, para cambiarlo), y los links para comprar en el sitio oficial de la
-  // aerolinea, en el sitio donde se encontro, o comparar. "Check live price" pregunta a las fuentes
-  // de fechas exactas (Aerolineas, Despegar, Almundo, Duffel) que venden hoy para esas fechas.
-  import { ExternalLink, Plane, BedDouble, RefreshCw, MapPin } from "@lucide/svelte";
+  // Detalle de un viaje: el total, de donde sale cada precio, los tramos del vuelo, el hotel (y
+  // los demas hoteles para esas fechas, para cambiarlo), y los links para comprar en el sitio de la
+  // aerolinea, en el sitio donde se encontro, o comparar. "Ver precio de hoy" pregunta a los sitios
+  // de fechas exactas (Aerolineas, Despegar, Almundo) que venden hoy para esas fechas.
+  import { BedDouble, ExternalLink, MapPin, Plane, RefreshCw } from "@lucide/svelte";
   import Sheet from "./Sheet.svelte";
   import { day, duration, money, stops, time } from "../lib/format";
   import { airlineSite, googleFlights, googleHotels, googleHotelsIn, mapsLink } from "../lib/links";
@@ -12,7 +12,7 @@
   import { liveFares, liveSources, siteName, SOURCE_LABEL, sourcesFor, staysFor } from "../lib/search";
   import { app } from "../lib/store.svelte";
   import { toast } from "../lib/ui.svelte";
-  import type { Flight, Query, SearchResult, Stay, Trip } from "../lib/types";
+  import type { Flight, Query, SearchResult, Segment, Stay, Trip } from "../lib/types";
 
   let { trip, query, result, onclose }: { trip: Trip; query: Query; result: SearchResult; onclose: () => void } = $props();
 
@@ -27,6 +27,7 @@
   const canLive = $derived(!!f && !trip.estimate && liveSources(sourcesFor(app.data.settings)).length > 0);
   const site = $derived(f ? airlineSite(f.airline) : null);
 
+  const legs = (s: Segment[]) => s.map((x) => `${x.number} ${x.from} ${time(x.depart)} → ${x.to} ${time(x.arrive)}`);
 
   async function check() {
     checking = true;
@@ -47,55 +48,50 @@
   {/if}
 
   <div class="totals">
-    <span class="dim">total</span>
+    <span class="muted">Total</span>
     <span class="big num">{money(total, trip.currency)}</span>
-    <span class="dim">{day(trip.depart)}{trip.ret ? ` → ${day(trip.ret)}` : ""}{trip.nights != null ? ` · ${trip.nights} noches` : ""}</span>
+    <span class="muted">{day(trip.depart)}{trip.ret ? ` → ${day(trip.ret)}` : ""}{trip.nights != null ? ` · ${trip.nights} noches` : ""}</span>
   </div>
 
   {#if f}
-    <h3 class="section"><Plane size={13} /> vuelo</h3>
-    <div class="buf">
-      <div class="line"><span class="ln">1</span><span class="body"><span class="key">aerolínea</span> <span class="val">{f.airlineName} ({f.airline})</span></span><span></span></div>
-      <div class="line">
-        <span class="ln">2</span>
-        <span class="body"><span class="key">ida</span> <span class="val">{day(f.depart)} {time(f.depart)} · {stops(f.stops)} · {duration(f.minutes)}</span></span><span></span>
+    <h3 class="title"><Plane size={15} /> Vuelo</h3>
+    <div class="card">
+      <div class="kv"><span>Aerolínea</span><span>{f.airlineName}</span></div>
+      <div class="kv">
+        <span>Ida</span>
+        <span>{day(f.depart)} {time(f.depart)} · {stops(f.stops)}{f.minutes ? ` · ${duration(f.minutes)}` : ""}{#each legs(f.segments) as l (l)}<small>{l}</small>{/each}</span>
       </div>
-      {#each f.segments as s, i (i)}
-        <div class="line seg"><span class="ln dim">│</span><span class="body sub">{s.number} {s.from} {time(s.depart)} → {s.to} {time(s.arrive)}</span><span></span></div>
-      {/each}
       {#if f.ret}
-        <div class="line">
-          <span class="ln">3</span>
-          <span class="body"><span class="key">vuelta</span> <span class="val">{day(f.ret)} {time(f.ret)} · {stops(f.returnStops)} · {duration(f.returnMinutes)}</span></span><span></span>
+        <div class="kv">
+          <span>Vuelta</span>
+          <span>{day(f.ret)} {time(f.ret)} · {stops(f.returnStops)}{f.returnMinutes ? ` · ${duration(f.returnMinutes)}` : ""}{#each legs(f.returnSegments) as l (l)}<small>{l}</small>{/each}</span>
         </div>
-        {#each f.returnSegments as s, i (i)}
-          <div class="line seg"><span class="ln dim">│</span><span class="body sub">{s.number} {s.from} {time(s.depart)} → {s.to} {time(s.arrive)}</span><span></span></div>
-        {/each}
       {/if}
-      <div class="line">
-        <span class="ln">4</span>
-        <span class="body"><span class="key">precio</span> <span class="val num">{money(f.price, f.currency)}{f.original ? ` (${money(f.original.price, f.original.currency)})` : ""}</span>
-          <span class="sub">{SOURCE_LABEL[f.source]}{f.refundable != null ? ` · ${f.refundable ? "reembolsable" : "no reembolsable"}` : ""}</span></span><span></span>
+      <div class="kv">
+        <span>Precio</span>
+        <span><b class="num">{money(f.price, f.currency)}</b>{#if f.original}<small class="num">{money(f.original.price, f.original.currency)}</small>{/if}<small>{SOURCE_LABEL[f.source]}</small>{#if f.refundable != null}<small>{f.refundable ? "Reembolsable" : "No reembolsable"}</small>{/if}</span>
       </div>
     </div>
 
     <div class="actions">
       {#if site}<button class="btn primary" onclick={() => openUrl(site)}><ExternalLink size={15} /> Comprar en {f.airlineName}</button>{/if}
-      <button class="btn" class:primary={!site} onclick={() => openUrl(googleFlights({ ...f, depart: trip.depart, ret: f.ret ? trip.ret : null }))}><ExternalLink size={15} /> Google Flights</button>
-      {#if f.link}<button class="btn" onclick={() => openUrl(f.link!)}><ExternalLink size={15} /> Ver en {siteName(f.source)}</button>{/if}
+      {#if f.link}<button class="btn" class:primary={!site} onclick={() => openUrl(f.link!)}><ExternalLink size={15} /> Ver en {siteName(f.source)}</button>{/if}
+      <button class="btn" onclick={() => openUrl(googleFlights({ ...f, depart: trip.depart, ret: f.ret ? trip.ret : null }))}><ExternalLink size={15} /> Google Flights</button>
       {#if canLive}
         <button class="btn" disabled={checking} onclick={check}><RefreshCw size={15} class={checking ? "spin" : ""} /> Ver precio de hoy</button>
       {/if}
     </div>
 
     {#if live?.length}
-      <h3 class="section">a la venta hoy para estas fechas</h3>
-      <div class="buf">
-        {#each live.slice(0, 8) as o, i (o.id)}
-          <button class="line" onclick={() => openUrl(o.link ?? googleFlights(o))}>
-            <span class="ln">{i + 1}</span>
-            <span class="body"><span class="val">{o.airlineName} · {time(o.depart)} · {stops(o.stops)}</span><span class="sub">{siteName(o.source)} · {duration(o.minutes)}{o.refundable ? " · reembolsable" : ""}</span></span>
-            <span class="num" class:ok={o.price <= f.price}>{money(o.price, o.currency)}</span>
+      <h3 class="title">A la venta hoy para estas fechas</h3>
+      <div class="card">
+        {#each live.slice(0, 8) as o (o.id)}
+          <button class="item" onclick={() => openUrl(o.link ?? googleFlights(o))}>
+            <span class="txt">
+              <span class="name">{o.airlineName} · {time(o.depart)} · {stops(o.stops)}</span>
+              <span class="desc">{siteName(o.source)}{o.minutes ? ` · ${duration(o.minutes)}` : ""}{o.refundable ? " · reembolsable" : ""}</span>
+            </span>
+            <b class="num" class:cheaper={o.price <= f.price}>{money(o.price, o.currency)}</b>
           </button>
         {/each}
       </div>
@@ -103,31 +99,31 @@
   {/if}
 
   {#if chosen}
-    <h3 class="section"><BedDouble size={13} /> estadía</h3>
-    <div class="buf">
-      <div class="line"><span class="ln">1</span><span class="body"><span class="key">hotel</span> <span class="val s">{chosen.name}</span> <span class="n">{"★".repeat(chosen.stars)}</span></span><span></span></div>
-      <div class="line">
-        <span class="ln">2</span>
-        <span class="body"><span class="key">noches</span> <span class="val">{chosen.nights} · {chosen.board || "habitación"}{chosen.refundable != null ? ` · ${chosen.refundable ? "cancelación gratis" : "no reembolsable"}` : ""}</span></span><span></span>
-      </div>
-      {#if chosen.rating}<div class="line"><span class="ln">3</span><span class="body"><span class="key">puntaje</span> <span class="val n">{chosen.rating}/10</span></span><span></span></div>{/if}
-      <div class="line">
-        <span class="ln">4</span>
-        <span class="body"><span class="key">precio</span> <span class="val num">{money(chosen.price, chosen.currency)}</span><span class="sub">{SOURCE_LABEL[chosen.source]}</span></span><span></span>
+    <h3 class="title"><BedDouble size={15} /> Estadía</h3>
+    <div class="card">
+      <div class="kv"><span>Hotel</span><span>{chosen.name} <span class="stars">{"★".repeat(chosen.stars)}</span></span></div>
+      <div class="kv"><span>Noches</span><span>{chosen.nights}{chosen.board ? ` · ${chosen.board}` : ""}</span></div>
+      {#if chosen.refundable != null}<div class="kv"><span>Cancelación</span><span>{chosen.refundable ? "Gratis" : "Sin reembolso"}</span></div>{/if}
+      <div class="kv">
+        <span>Precio</span>
+        <span><b class="num">{money(chosen.price, chosen.currency)}</b>{#if chosen.original}<small class="num">{money(chosen.original.price, chosen.original.currency)}</small>{/if}<small>{SOURCE_LABEL[chosen.source]}</small></span>
       </div>
     </div>
     <div class="actions">
+      {#if chosen.link}<button class="btn primary" onclick={() => openUrl(chosen.link!)}><ExternalLink size={15} /> Ver en {siteName(chosen.source)}</button>{/if}
       <button class="btn" onclick={() => openUrl(googleHotels(chosen))}><ExternalLink size={15} /> Google Hotels</button>
       <button class="btn" onclick={() => openUrl(mapsLink(chosen))}><MapPin size={15} /> Mapa</button>
     </div>
 
     {#if others.length > 1}
-      <h3 class="section">otras estadías, mismas fechas</h3>
-      <div class="buf">
-        {#each others as s, i (s.id)}
-          <button class="line" class:cur={s.id === chosen.id} onclick={() => (stay = s)}>
-            <span class="ln">{i + 1}</span>
-            <span class="body"><span class="val">{s.name} <span class="n">{"★".repeat(s.stars)}</span></span><span class="sub">{s.rating ? `${s.rating}/10 · ` : ""}{s.board || "habitación"}</span></span>
+      <h3 class="title">Otras estadías, mismas fechas</h3>
+      <div class="card">
+        {#each others as s (s.id)}
+          <button class="item" class:on={s.id === chosen.id} onclick={() => (stay = s)}>
+            <span class="txt">
+              <span class="name">{s.name} <span class="stars">{"★".repeat(s.stars)}</span></span>
+              <span class="desc">{s.board || "Habitación"}{s.refundable ? " · cancelación gratis" : ""}</span>
+            </span>
             <span class="num">{money(s.price, s.currency)}</span>
           </button>
         {/each}
@@ -145,34 +141,36 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin-bottom: 6px;
+    font-size: 13px;
   }
   .big {
     font-size: 26px;
     font-weight: 700;
     color: var(--accent);
   }
-  .section {
+  .title {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
-  .val,
-  .sub {
-    display: inline;
-  }
-  .body .sub {
+  .kv small {
     display: block;
+    font-size: 11.5px;
+    color: var(--text-3);
   }
-  .seg {
-    min-height: 30px;
-    padding-top: 2px;
-    padding-bottom: 2px;
+  .stars {
+    color: var(--syn-num);
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 10px;
+  }
+  .cheaper {
+    color: var(--ok);
+  }
+  .item.on {
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 </style>

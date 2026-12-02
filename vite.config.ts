@@ -1,13 +1,10 @@
 import { defineConfig, type ProxyOptions } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
-// En el navegador (npm run dev / preview) las APIs de viajes y los sitios no aceptan pedidos por
+// En el navegador (npm run dev / preview) los sitios y las APIs de cotizaciones no aceptan pedidos por
 // CORS: pasan por este proxy (/proxy/<api>/...). En el APK salen directo por plugin-http
 // (src/lib/native.ts). Tiene que coincidir con BASES en native.ts.
 const APIS = {
-  duffel: "https://api.duffel.com",
-  travelpayouts: "https://api.travelpayouts.com",
-  liteapi: "https://api.liteapi.travel",
   fx: "https://api.frankfurter.dev",
   bcra: "https://api.bcra.gob.ar",
   jetsmart: "https://origin.jsrtff.it.jetsm.art",

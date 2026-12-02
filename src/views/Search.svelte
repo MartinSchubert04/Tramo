@@ -1,7 +1,8 @@
 <script lang="ts">
   // La busqueda, como el formulario de cualquier app de viajes: que se busca (vuelo, vuelo +
   // estadia, estadia), desde y hasta (con boton para invertirlos), cuando, quienes viajan, ida y
-  // vuelta o solo ida, filtros y un boton grande. Abajo, las busquedas recientes para repetirlas.
+  // vuelta o solo ida, filtros y un boton grande. Compacta: entra entera en la pantalla de un
+  // celular sin desplazarse. Abajo, las busquedas recientes para repetirlas.
   import { ArrowUpDown, BedDouble, CalendarDays, Plane, PlaneLanding, PlaneTakeoff, Search as SearchIcon, SlidersHorizontal, Users } from "@lucide/svelte";
   import Picker from "../components/Picker.svelte";
   import WhenSheet from "../components/WhenSheet.svelte";
@@ -36,7 +37,7 @@
   const cityLine = (code: string) => place(code)?.city.replace(/ \(.*\)$/, "") ?? "";
   const subLine = (code: string) => {
     const p = place(code);
-    return p ? `${p.members ? "Todos los aeropuertos" : p.code} · ${countryName(p.country)}` : "";
+    return p ? `${p.members ? "todos los aeropuertos" : p.code} · ${countryName(p.country)}` : "";
   };
 
   function pick(field: "origin" | "destination", code: string) {
@@ -48,12 +49,6 @@
     const d = app.data.draft;
     if (!d.destination) return;
     [d.origin, d.destination] = [d.destination, d.origin];
-  }
-
-  function setKind(k: TripKind) {
-    app.data.draft.kind = k;
-    // Una estadia necesita un lugar concreto: "a cualquier lado" no sirve.
-    if (k !== "flight" && !app.data.draft.destination) open = "to";
   }
 
   const whenMode = $derived(q.when === "flexible" ? "Fechas flexibles" : q.when === "range" ? "Entre fechas" : "Fechas exactas");
@@ -72,14 +67,13 @@
     {#if isDemo(app.data.settings)}<button class="demo" onclick={() => nav.go("settings")}>datos de ejemplo</button>{/if}
   </div>
   <h1>¿A dónde querés ir?</h1>
-  <p class="dim">Buscamos el precio más bajo en Turismo City, Aerolíneas, JetSMART, Despegar y Almundo.</p>
 </header>
 
 <div class="page">
-  <div class="kinds" role="tablist">
+  <div class="seg kinds" role="tablist">
     {#each KINDS as k (k.id)}
-      <button role="tab" aria-selected={q.kind === k.id} class:on={q.kind === k.id} onclick={() => setKind(k.id)}>
-        {#if k.id === "stay"}<BedDouble size={16} />{:else}<Plane size={16} />{/if}
+      <button role="tab" aria-selected={q.kind === k.id} class:on={q.kind === k.id} onclick={() => (app.data.draft.kind = k.id)}>
+        {#if k.id === "stay"}<BedDouble size={15} />{:else}<Plane size={15} />{/if}
         {k.label}
       </button>
     {/each}
@@ -98,7 +92,7 @@
         </span>
       </button>
       <div class="divider">
-        <button class="swap" aria-label="Invertir origen y destino" disabled={!q.destination} onclick={swap}><ArrowUpDown size={18} /></button>
+        <button class="swap" aria-label="Invertir origen y destino" disabled={!q.destination} onclick={swap}><ArrowUpDown size={17} /></button>
       </div>
     {/if}
     <button class="place" onclick={() => (open = "to")}>
@@ -108,55 +102,46 @@
         {#if q.destination}
           <span class="big">{cityLine(q.destination)}</span>
           <span class="small">{subLine(q.destination)}</span>
-        {:else if needsFlight(q)}
-          <span class="big">Cualquier lado</span>
-          <span class="small">Te mostramos los destinos más baratos · tocá para elegir uno</span>
-        {:else}<span class="big ph">Elegí la ciudad</span>{/if}
+        {:else}<span class="big ph">{needsFlight(q) ? "Elegí el destino" : "Elegí la ciudad"}</span>{/if}
       </span>
     </button>
   </div>
 
   {#if needsFlight(q)}
-    <div class="seg">
+    <div class="seg trip">
       <button class:on={q.roundTrip} onclick={() => (app.data.draft.roundTrip = true)}>Ida y vuelta</button>
       <button class:on={!q.roundTrip} onclick={() => (app.data.draft.roundTrip = false)}>Solo ida</button>
     </div>
   {/if}
 
   <div class="grid">
-    <button class="card field" onclick={() => (open = "when")}>
-      <CalendarDays size={18} class="ico" />
-      <span class="txt">
-        <span class="lbl">Cuándo</span>
-        <span class="mid">{whenMode}</span>
-        <span class="small">{whenText(q)}{nights ? ` · ${nights}` : ""}</span>
-      </span>
+    <button class="card box" onclick={() => (open = "when")}>
+      <span class="lbl"><CalendarDays size={14} class="ico" /> Cuándo</span>
+      <span class="mid">{whenMode}</span>
+      <span class="small">{whenText(q)}{nights ? ` · ${nights}` : ""}</span>
     </button>
-    <button class="card field" onclick={() => (open = "who")}>
-      <Users size={18} class="ico" />
-      <span class="txt">
-        <span class="lbl">Viajeros</span>
-        <span class="mid">{who}</span>
-      </span>
+    <button class="card box" onclick={() => (open = "who")}>
+      <span class="lbl"><Users size={14} class="ico" /> Viajeros</span>
+      <span class="mid">{who}</span>
     </button>
   </div>
 
   <button class="filters" onclick={() => (open = "filters")}>
-    <SlidersHorizontal size={16} />
-    {nf ? `Filtros (${nf})` : "Filtros: escalas, horarios, aerolíneas, estrellas…"}
+    <SlidersHorizontal size={15} />
+    <span>{nf ? `Filtros (${nf})` : "Filtros: escalas, horarios, aerolíneas…"}</span>
   </button>
 
   <button class="btn primary block go" disabled={!!err} onclick={() => run(q)}>
     <SearchIcon size={18} />
     {cta}
   </button>
-  {#if err}<p class="hint">{err}</p>{/if}
+  {#if err}<p class="err">{err}</p>{/if}
 
   {#if app.data.recent.length}
     <h3 class="title">Búsquedas recientes</h3>
     <div class="recent">
       {#each app.data.recent as r, i (i)}
-        <button class="card item" onclick={() => (app.data.draft = structuredClone($state.snapshot(r)))}>
+        <button class="card again" onclick={() => (app.data.draft = structuredClone($state.snapshot(r)))}>
           <span class="mid">{title(r)}</span>
           <span class="small">{summary(r)}</span>
         </button>
@@ -169,7 +154,7 @@
 {#if open === "from"}
   <Picker title="Desde" recent={recentCodes} onpick={(c) => pick("origin", c)} onclose={() => (open = null)} />
 {:else if open === "to"}
-  <Picker title={needsFlight(q) ? "Hasta" : "Dónde"} recent={recentCodes} anywhere={q.kind === "flight"} onpick={(c) => pick("destination", c)} onclose={() => (open = null)} />
+  <Picker title={needsFlight(q) ? "Hasta" : "Dónde"} recent={recentCodes} onpick={(c) => pick("destination", c)} onclose={() => (open = null)} />
 {:else if open === "when"}
   <WhenSheet bind:query={app.data.draft} onclose={() => (open = null)} />
 {:else if open === "who"}
@@ -180,7 +165,7 @@
 
 <style>
   .hero {
-    padding: calc(env(safe-area-inset-top) + 18px) 18px 6px;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px 0;
     max-width: 720px;
     margin: 0 auto;
   }
@@ -188,81 +173,51 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    min-height: 24px;
   }
   .logo {
     font-weight: 700;
-    font-size: 15px;
+    font-size: 14px;
     color: var(--accent);
     letter-spacing: 0.04em;
   }
   .demo {
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--warn);
     border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
     border-radius: 999px;
-    padding: 4px 10px;
+    padding: 3px 10px;
   }
   h1 {
-    margin: 14px 0 4px;
-    font-size: 24px;
+    margin: 4px 0 0;
+    font-size: 21px;
     line-height: 1.2;
   }
-  .hero p {
-    margin: 0;
-    font-size: 12.5px;
-  }
   .page {
-    padding-top: 14px;
+    padding-top: 12px;
   }
   .kinds,
-  .seg {
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    margin-bottom: 12px;
-  }
-  .kinds button,
-  .seg button {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 40px;
-    border-radius: 9px;
-    color: var(--text-2);
-    font-size: 13px;
-  }
-  .kinds button.on,
-  .seg button.on {
-    background: var(--panel-2);
-    color: var(--text);
-    font-weight: 700;
-    box-shadow: inset 0 0 0 1px var(--line-strong);
-  }
-  .card {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-  }
+  .trip,
   .route {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
+  }
+  .kinds button {
+    gap: 5px;
+    font-size: 12px;
+    white-space: nowrap;
   }
   .place {
     display: flex;
     align-items: center;
     gap: 14px;
     width: 100%;
-    padding: 14px 16px;
+    min-height: 62px;
+    padding: 9px 16px;
     text-align: left;
-    min-height: 72px;
   }
   .place:active,
-  .field:active,
-  .item:active {
+  .box:active,
+  .again:active {
     background: var(--hover);
   }
   .divider {
@@ -274,9 +229,9 @@
   .swap {
     position: absolute;
     right: 4px;
-    top: -19px;
-    width: 38px;
-    height: 38px;
+    top: -18px;
+    width: 36px;
+    height: 36px;
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -293,13 +248,16 @@
     min-width: 0;
   }
   .lbl {
-    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
     color: var(--text-3);
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
   .big {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     color: var(--text);
     overflow: hidden;
@@ -311,7 +269,7 @@
     font-weight: 400;
   }
   .mid {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--text);
   }
@@ -320,55 +278,58 @@
     color: var(--text-2);
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  :global(.ico) {
-    color: var(--accent);
-    flex: none;
+    white-space: nowrap;
+    max-width: 100%;
   }
   .grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-    margin-bottom: 10px;
   }
-  .field {
+  .box .small {
+    white-space: normal;
+  }
+  .box {
     display: flex;
+    flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
-    padding: 14px;
+    gap: 3px;
+    min-width: 0;
+    min-height: 76px;
+    padding: 10px 14px;
     text-align: left;
-    min-height: 88px;
   }
   .filters {
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 10px 4px;
+    min-height: 42px;
+    padding: 0 4px;
     color: var(--text-2);
-    font-size: 13px;
+    font-size: 12.5px;
+    text-align: left;
+  }
+  .filters span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .go {
-    margin-top: 6px;
-    min-height: 54px;
-    border-radius: 14px;
+    min-height: 52px;
     font-size: 16px;
   }
-  .hint {
+  .err {
     margin: 8px 4px 0;
     font-size: 13px;
     color: var(--warn);
-  }
-  .title {
-    margin: 26px 2px 10px;
-    font-size: 14px;
   }
   .recent {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .item {
+  .again {
     display: flex;
     flex-direction: column;
     gap: 2px;

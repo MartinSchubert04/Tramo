@@ -1,13 +1,13 @@
-// Modelo de datos de Tramo: lo que se busca (Query), lo que devuelven las fuentes (Flight,
-// Stay) y lo que se muestra (Trip, que junta vuelo y estadia con el total). Los precios de un
+// Modelo de datos de Tramo: lo que se busca (Query), lo que devuelven los sitios (Flight, Stay)
+// y lo que se muestra (Trip, que junta vuelo y estadia con el total). Los precios de un
 // Flight o un Stay son siempre el total para todos los viajeros, en la moneda de la fuente; el
 // buscador los pasa a la moneda de Ajustes antes de armar los Trip.
 
 export type TripKind = "flight" | "flight+stay" | "stay";
 export type WhenMode = "exact" | "range" | "flexible";
-/** Sitios argentinos (sin clave, leidos de sus paginas) y APIs con clave. */
+/** Sitios argentinos, leidos de sus paginas sin cuenta. */
 export type SiteId = "turismocity" | "aerolineas" | "jetsmart" | "despegar" | "almundo";
-export type SourceId = SiteId | "duffel" | "travelpayouts" | "liteapi" | "demo";
+export type SourceId = SiteId | "demo";
 export type DayPart = "morning" | "afternoon" | "evening" | "night";
 export type SortBy = "total" | "duration" | "date";
 
@@ -34,8 +34,8 @@ export interface Filters {
   weekdays: number[];
   /** Aerolineas excluidas (IATA). */
   airlinesOut: string[];
+  /** Estrellas minimas del hotel. */
   minStars: number;
-  minRating: number;
   refundable: boolean;
   sort: SortBy;
 }
@@ -43,7 +43,6 @@ export interface Filters {
 export interface Query {
   kind: TripKind;
   origin: string;
-  /** "" = a cualquier lado (solo vuelos). */
   destination: string;
   roundTrip: boolean;
   when: WhenMode;
@@ -72,7 +71,6 @@ export interface Money {
 /** Un mes de vuelos para una ruta (lo que pide el calendario a cada fuente). */
 export interface MonthQuery {
   origin: string;
-  /** "" = a cualquier lado. */
   destination: string;
   /** YYYY-MM */
   month: string;
@@ -140,7 +138,6 @@ export interface Stay {
   name: string;
   city: string;
   stars: number;
-  rating: number | null;
   price: number;
   currency: string;
   checkin: string;
@@ -150,7 +147,20 @@ export interface Stay {
   refundable: boolean | null;
   address: string;
   photo: string;
+  /** Donde verlo en el sitio (para comprarlo). */
+  link: string | null;
   original?: Money;
+}
+
+/** Hoteles para una ciudad y fechas. */
+export interface StaySearch {
+  place: Place;
+  checkin: string;
+  checkout: string;
+  adults: number;
+  children: number[];
+  rooms: number;
+  minStars: number;
 }
 
 export interface Trip {
@@ -180,7 +190,7 @@ export interface SearchResult {
   flights: Flight[];
   /** Hoteles con precio por destino y fechas (stayKey), ya en la moneda de Ajustes. */
   stays: Record<string, Stay[]>;
-  /** false: no se cotizaron estadias (sin clave): los vuelos se muestran solos. */
+  /** false: no se cotizaron estadias (Almundo apagado): los vuelos se muestran solos. */
   staysPriced: boolean;
   /** Estimaciones para meses que todavia no se venden. */
   estimates: Trip[];
@@ -195,21 +205,12 @@ export interface SearchResult {
   at: number;
 }
 
-export interface Keys {
-  duffel: string;
-  travelpayouts: string;
-  liteapi: string;
-}
-
 export type ThemeId = "neovim" | "nightshade" | "oxblood" | "paper";
 
 export interface Settings {
   theme: ThemeId;
   currency: string;
-  /** Pais de quien viaja (ISO 2): los hoteles cotizan segun la nacionalidad. */
-  nationality: string;
   home: string;
-  keys: Keys;
   /** Sitios argentinos prendidos (todos por defecto). */
   sites: Record<SiteId, boolean>;
   /** Usar datos de ejemplo aunque haya fuentes (para probar). */
@@ -222,4 +223,8 @@ export interface Watch {
   created: number;
   /** El mas barato de cada vez que se corrio, del mas viejo al mas nuevo. */
   history: { at: number; total: number; currency: string }[];
+  /** Avisar con una notificacion si el mas barato baja de este precio. null: sin alerta. */
+  target: Money | null;
+  /** El precio del ultimo aviso, para no repetirlo si no bajo mas. null: no se aviso. */
+  notified: number | null;
 }

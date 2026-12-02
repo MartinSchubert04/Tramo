@@ -1,9 +1,9 @@
 <script lang="ts">
   // Selector de aeropuerto, ciudad o pais: se escribe arriba y abajo aparecen las coincidencias.
   // Un pais ("españa", "inglaterra", "uk") lista sus aeropuertos con un encabezado. Sin escribir
-  // muestra "Cualquier lado" (si se permite) y los lugares usados hace poco.
+  // muestra los lugares usados hace poco.
   import { onMount } from "svelte";
-  import { Globe, MapPin, Building2, Search } from "@lucide/svelte";
+  import { MapPin, Building2, Search } from "@lucide/svelte";
   import Sheet from "./Sheet.svelte";
   import { airportsIn, countryName, matchCountries, place, searchPlaces } from "../lib/places";
   import type { Place } from "../lib/types";
@@ -11,13 +11,11 @@
   let {
     title,
     recent = [],
-    anywhere = false,
     onpick,
     onclose,
   }: {
     title: string;
     recent?: string[];
-    anywhere?: boolean;
     onpick: (code: string) => void;
     onclose: () => void;
   } = $props();
@@ -40,13 +38,6 @@
   {/each}
 
   <div class="buf">
-    {#if anywhere && !text.trim()}
-      <button class="line" onclick={() => onpick("")}>
-        <span class="ln"><Globe size={14} /></span>
-        <span class="body"><span class="val">Cualquier lado</span><span class="sub">Los destinos más baratos a los que podés volar</span></span>
-        <span></span>
-      </button>
-    {/if}
     {#if !text.trim() && results.length}
       <div class="section-in dim">recientes</div>
     {/if}

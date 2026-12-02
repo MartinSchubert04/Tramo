@@ -1,0 +1,114 @@
+{
+  "hotels": [
+    {
+      "id": "235158",
+      "name": "Alma Del Lago Suites & Spa",
+      "stars": 5,
+      "address": "Av Bustillo Km 1.15",
+      "images": [
+        {
+          "url": "https://images.almundo.com/207/max1024x768/45478864.jpg?k=168abbd804af1f4553c7fb530deffcc6ba1228f27c6ebd86b87e854d6dcf5e06&o="
+        }
+      ],
+      "slug": "alma-del-lago-suites-spa-235158",
+      "rate": {
+        "price": {
+          "total": 1490735,
+          "total_with_service_fee": 1683153.87,
+          "currency": {
+            "code": "ARS"
+          }
+        },
+        "meal_plan": {
+          "code": "BREAKFAST",
+          "description": "Desayuno"
+        },
+        "refundable": true
+      }
+    },
+    {
+      "id": "746689",
+      "name": "Gran Hotel Panamericano",
+      "stars": 3,
+      "address": "Avenida Bustillo Km 22.900, Llao Llao, 8400, San Carlos De Bariloche, Argentina",
+      "images": [
+        {
+          "url": "https://images.almundo.com/201/17000000/16790000/16781700/16781642/55d808d6_z.jpg"
+        }
+      ],
+      "slug": "gran-hotel-panamericano-746689",
+      "rate": {
+        "price": {
+          "total": 691443,
+          "total_with_service_fee": 780692.04,
+          "currency": {
+            "code": "ARS"
+          }
+        },
+        "meal_plan": {
+          "code": "BREAKFAST",
+          "description": "Desayuno"
+        },
+        "refundable": false
+      }
+    },
+    {
+      "id": "241603",
+      "name": "Soft Bariloche",
+      "stars": 3,
+      "address": "Mitre 685",
+      "images": [
+        {
+          "url": "https://images.almundo.com/202/82d9f6d7-faa6-420d-9a70-b1e7d8cee7c0"
+        }
+      ],
+      "slug": "soft-bariloche-241603",
+      "rate": {
+        "price": {
+          "total": 642209,
+          "total_with_service_fee": 725102.28,
+          "currency": {
+            "code": "ARS"
+          }
+        },
+        "meal_plan": {
+          "code": "ROOM_ONLY",
+          "description": "Solo Hospedaje"
+        },
+        "refundable": false
+      }
+    },
+    {
+      "id": "2709480",
+      "name": "Cabañas Villa Labrador con costa de lago",
+      "stars": 0,
+      "address": "Av. de los 3 Lagos 14.100 (Ex Antiguo Camino Llao Llao) - Altura Av. Bustillo 13.400",
+      "images": [
+        {
+          "url": "https://images.almundo.com/207/max1024x768/285677926.jpg?k=4af8ab1c1701c390b3c8af08f2852948cb6741d169f5e62b827ed71a514d2319&o="
+        }
+      ],
+      "slug": "caba-as-villa-labrador-con-costa-de-lago-2709480",
+      "rate": null
+    }
+  ],
+  "pagination": {
+    "offset": 0,
+    "limit": 20,
+    "total": 29,
+    "hotel_amount": 783
+  },
+  "destination": {
+    "city": {
+      "id": "1282012",
+      "name": "San Carlos de Bariloche",
+      "type": "CITY"
+    },
+    "country": {
+      "id": "1123215",
+      "name": "Argentina",
+      "type": "COUNTRY",
+      "country_code": "ARG"
+    }
+  }
+}

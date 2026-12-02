@@ -1,18 +1,17 @@
-// Lo que cambia entre el navegador (npm run dev / preview) y el APK. Las APIs de viajes y los sitios
+// Lo que cambia entre el navegador (npm run dev / preview) y el APK. Los sitios y las cotizaciones
 // no aceptan pedidos desde un navegador (CORS): en el APK salen por plugin-http (Rust, sin CORS) y
 // en el navegador por el proxy de Vite (vite.config.ts). Los links se abren en el navegador del
-// celular con plugin-opener. Los plugins se cargan solo dentro del APK. Los sitios que necesitan un
-// navegador de verdad (anti-bots, tokens) van por sites/scraper.ts.
+// celular con plugin-opener y los avisos de precio salen como notificaciones del sistema con
+// plugin-notification (en el navegador, con la Notification API). Los plugins se cargan solo
+// dentro del APK. Los sitios que necesitan un navegador de verdad (anti-bots, tokens) van por
+// sites/scraper.ts.
 
 export const isApp = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-export type Api = "duffel" | "travelpayouts" | "liteapi" | "fx" | "bcra" | "jetsmart" | "almundo";
+export type Api = "fx" | "bcra" | "jetsmart" | "almundo";
 
 /** Donde vive cada API. Tienen que coincidir con el proxy de vite.config.ts y la capability http. */
 export const BASES: Record<Api, string> = {
-  duffel: "https://api.duffel.com",
-  travelpayouts: "https://api.travelpayouts.com",
-  liteapi: "https://api.liteapi.travel",
   fx: "https://api.frankfurter.dev",
   bcra: "https://api.bcra.gob.ar",
   jetsmart: "https://origin.jsrtff.it.jetsm.art",
@@ -21,9 +20,6 @@ export const BASES: Record<Api, string> = {
 
 /** Nombre de cada API en los mensajes. */
 const NAMES: Record<Api, string> = {
-  duffel: "Duffel",
-  travelpayouts: "Aviasales",
-  liteapi: "LiteAPI",
   fx: "Cotizaciones",
   bcra: "BCRA",
   jetsmart: "JetSMART",
@@ -54,7 +50,7 @@ export async function http<T>(api: Api, path: string, init: RequestInit = {}, ti
     }
     const text = await res.text();
     const body = text ? safeJson(text) : null;
-    if (res.status === 401 || res.status === 403) throw new HttpError(res.status, `${NAMES[api]} rechazó la clave (revisala en Ajustes)`);
+    if (res.status === 401 || res.status === 403) throw new HttpError(res.status, `${NAMES[api]} no dejó consultar (error ${res.status}). Probá de nuevo más tarde.`);
     if (!res.ok) throw new HttpError(res.status, `${NAMES[api]}: ${errorText(body)?.trim() || `error ${res.status}`}`);
     return body as T;
   } catch (e) {
@@ -93,5 +89,28 @@ export async function openUrl(url: string) {
     await openUrl(url);
   } else {
     window.open(url, "_blank", "noopener");
+  }
+}
+
+/** Si se pueden mandar notificaciones; con `ask`, pide el permiso si todavia no se dio. */
+export async function canNotify(ask = false): Promise<boolean> {
+  if (isApp()) {
+    const n = await import("@tauri-apps/plugin-notification");
+    if (await n.isPermissionGranted()) return true;
+    return ask && (await n.requestPermission()) === "granted";
+  }
+  if (typeof Notification === "undefined") return false;
+  if (Notification.permission === "granted") return true;
+  return ask && (await Notification.requestPermission()) === "granted";
+}
+
+/** Una notificacion del sistema (si hay permiso; si no, nada). */
+export async function notify(title: string, body: string) {
+  if (!(await canNotify())) return;
+  if (isApp()) {
+    const { sendNotification } = await import("@tauri-apps/plugin-notification");
+    sendNotification({ title, body });
+  } else {
+    new Notification(title, { body });
   }
 }

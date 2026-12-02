@@ -1,13 +1,10 @@
-// Datos de ejemplo para usar Tramo sin claves (y para los tests): precios inventados pero
+// Datos de ejemplo para probar Tramo sin salir a los sitios (y para los tests): precios inventados pero
 // creibles, que dependen de la distancia, la temporada y el dia de la semana, y que salen siempre
 // iguales para la misma ruta y fecha. Todo lo que viene de aca se marca "Demo" en la interfaz.
 import { addDays, monthEnd, weekday } from "../dates";
 import { airlineName } from "../links";
-import { distanceKm, PLACES, place } from "../places";
-import type { Flight, Segment, Stay } from "../types";
-import type { DuffelSearch } from "./duffel";
-import type { LiteSearch } from "./liteapi";
-import type { TpMonth } from "./travelpayouts";
+import { distanceKm, place } from "../places";
+import type { ExactQuery, Flight, MonthQuery, Segment, Stay, StaySearch } from "../types";
 
 /** Numero entre 0 y 1 que depende solo del texto (FNV-1a). */
 export function noise(s: string): number {
@@ -20,9 +17,6 @@ export function noise(s: string): number {
 }
 
 const CARRIERS = ["AR", "LA", "JA", "FO", "G3", "AV", "CM", "IB", "UX", "AF", "KL", "AA", "UA", "TK", "EK"];
-
-/** Destinos de ejemplo para "a cualquier lado": aeropuertos grandes. */
-const ANYWHERE = PLACES.filter((p) => p.big && !p.members);
 
 /** Temporada (hemisferio sur primero si el destino esta al sur): verano y fiestas mas caros. */
 function season(dest: string, date: string): number {
@@ -97,24 +91,21 @@ function segments(from: string, to: string, start: string, minutes: number, stop
   return out;
 }
 
-/** Como tpMonth: los vuelos de un mes, uno por dia que haya precio. */
-export function demoMonth(q: TpMonth, travellers: number): Flight[] {
-  const dests = q.destination ? [q.destination] : ANYWHERE.filter((p) => p.code !== q.origin && noise(`${q.origin}${p.code}`) < 0.012).map((p) => p.code);
+/** Como un calendario: los vuelos de un mes, uno por dia que haya precio. */
+export function demoMonth(q: MonthQuery, travellers: number): Flight[] {
   const out: Flight[] = [];
   const end = monthEnd(q.month);
-  for (const dest of dests) {
-    for (let d = `${q.month}-01`; d <= end; d = addDays(d, 1)) {
-      if (noise(`${q.origin}${dest}${d}has`) < 0.25) continue;
-      const nights = 3 + Math.floor(noise(`${dest}${d}n`) * 19);
-      const f = flight(q.origin, dest, d, q.roundTrip ? addDays(d, nights) : null, travellers, false);
-      if (!q.direct || (f.stops === 0 && !f.returnStops)) out.push(f);
-    }
+  for (let d = `${q.month}-01`; d <= end; d = addDays(d, 1)) {
+    if (noise(`${q.origin}${q.destination}${d}has`) < 0.25) continue;
+    const nights = 3 + Math.floor(noise(`${q.destination}${d}n`) * 19);
+    const f = flight(q.origin, q.destination, d, q.roundTrip ? addDays(d, nights) : null, travellers, false);
+    if (!q.direct || (f.stops === 0 && !f.returnStops)) out.push(f);
   }
   return out.sort((a, b) => a.price - b.price);
 }
 
-/** Como duffelOffers: unas ofertas para fechas exactas. */
-export function demoOffers(s: DuffelSearch): Flight[] {
+/** Como un sitio de fechas exactas: unas ofertas para esas fechas. */
+export function demoOffers(s: ExactQuery): Flight[] {
   const travellers = s.adults + s.children.length;
   return Array.from({ length: 8 }, (_, i) => flight(s.origin, s.destination, s.depart.slice(0, 10), s.ret?.slice(0, 10) ?? null, travellers, true, `#${i}`))
     .filter((f) => s.maxStops == null || f.stops <= s.maxStops)
@@ -123,8 +114,8 @@ export function demoOffers(s: DuffelSearch): Flight[] {
 
 const HOTEL_NAMES = ["Grand Plaza", "Casa del Sol", "Hotel Central", "The Harbor", "Boutique Alameda", "Park Inn", "Riverside Suites", "Hostal La Esquina", "Mirador", "Old Town Rooms", "Hotel Imperial", "Atlántico"];
 
-/** Como liteStays: doce hoteles con precio para esas fechas. */
-export function demoStays(s: LiteSearch, nights: number): Stay[] {
+/** Como los hoteles de Almundo: doce hoteles con precio para esas fechas. */
+export function demoStays(s: StaySearch, nights: number): Stay[] {
   const km = distanceKm("EZE", s.place.code) ?? 3000;
   const cityFactor = 0.7 + Math.min(1, km / 12000) * 0.6 + noise(s.place.code) * 0.5;
   return HOTEL_NAMES.map((name, i) => {
@@ -138,7 +129,6 @@ export function demoStays(s: LiteSearch, nights: number): Stay[] {
       name: `${name} ${s.place.city.replace(/ \(.*\)$/, "")}`,
       city: s.place.city,
       stars,
-      rating: Math.round((6 + noise(`${key}r`) * 3.8) * 10) / 10,
       price: Math.round(perNight * nights * Math.max(1, Math.ceil(guests / 2), s.rooms)),
       currency: "USD",
       checkin: s.checkin,
@@ -148,6 +138,7 @@ export function demoStays(s: LiteSearch, nights: number): Stay[] {
       refundable: noise(`${key}f`) < 0.5,
       address: `${s.place.city}`,
       photo: "",
+      link: null,
     };
   })
     .filter((h) => h.stars >= s.minStars)

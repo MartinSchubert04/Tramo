@@ -1,46 +1,39 @@
-// El buscador: junta todas las fuentes prendidas (los sitios argentinos y las APIs con clave),
-// barre los meses en paralelo, cotiza estadias para los mejores vuelos, pasa todo a la moneda de
-// Ajustes y estima los meses que todavia no se venden. combine() arma los viajes (vuelo + hotel)
-// desde lo encontrado segun los filtros, asi cambiar un filtro no vuelve a pedir nada.
+// El buscador: junta los sitios argentinos prendidos, barre los meses en paralelo, cotiza
+// estadias para los mejores vuelos, pasa todo a la moneda de Ajustes y estima los meses que
+// todavia no se venden. combine() arma los viajes (vuelo + hotel) desde lo encontrado segun los
+// filtros, asi cambiar un filtro no vuelve a pedir nada.
 //
-// Quien da que (sites/ y providers/):
-//   calendario (rangos y "proximos N meses")  Turismo City, Aerolineas, JetSMART; Aviasales con clave
-//   fechas exactas y "Check live price"       Aerolineas, Despegar, Almundo; Duffel con clave
-//   a cualquier lado                          Aviasales (con clave)
-//   hoteles                                   LiteAPI (con clave)
-//   "Use demo data" o sin ninguna fuente      demo.ts (marcado "Demo")
+// Quien da que (sites/):
+//   calendario (rangos y "proximos N meses")  Turismo City, Aerolineas, JetSMART
+//   fechas exactas y "Ver precio de hoy"      Aerolineas, Despegar, Almundo
+//   hoteles                                   Almundo
+//   "Datos de ejemplo" o ningun sitio         providers/demo.ts (marcado "ejemplo")
 import { addDays, addMonths, diffDays, fits, month, sampleCheckins, scanMonths, today } from "./dates";
 import { passes } from "./filters";
 import { convert, rates, type Rates } from "./fx";
 import { HttpError } from "./native";
 import { place } from "./places";
 import { demoMonth, demoOffers, demoStays } from "./providers/demo";
-import { duffelOffers } from "./providers/duffel";
-import { liteStays, type LiteSearch } from "./providers/liteapi";
-import { tpMonth } from "./providers/travelpayouts";
-import { hasReturn, needsFlight, needsStay, travellers } from "./query";
-import { almundoExact } from "./sites/almundo";
+import { hasReturn, needsFlight, needsStay } from "./query";
+import { almundoExact, almundoStays } from "./sites/almundo";
 import { arExact, arMonth } from "./sites/aerolineas";
 import { despegarExact } from "./sites/despegar";
 import { jsMonth } from "./sites/jetsmart";
 import { canScrape, ChallengeError } from "./sites/scraper";
 import { tcMonth } from "./sites/turismocity";
-import type { DayPrice, ExactQuery, Filters, Flight, MonthQuery, Query, SearchResult, Settings, SiteId, SourceId, Stay, Trip } from "./types";
+import type { DayPrice, ExactQuery, Filters, Flight, MonthQuery, Query, SearchResult, Settings, SiteId, SourceId, Stay, StaySearch, Trip } from "./types";
 
 /** Una fuente de vuelos: un mes (calendario), fechas exactas, o las dos. */
 export interface FlightProvider {
   id: SourceId;
   month?: (q: MonthQuery) => Promise<Flight[]>;
   exact?: (q: ExactQuery) => Promise<Flight[]>;
-  /** Sirve sin destino ("a cualquier lado"). */
-  anywhere?: boolean;
 }
 
 /** Las fuentes de una busqueda. */
 export interface Sources {
   flights: FlightProvider[];
-  stays: ((s: LiteSearch, nights: number) => Promise<Stay[]>) | null;
-  staysId: SourceId;
+  stays: ((s: StaySearch, nights: number) => Promise<Stay[]>) | null;
   rates: () => Promise<Rates>;
 }
 
@@ -50,12 +43,10 @@ export const SITES: { id: SiteId; name: string; browser: boolean; url: string; g
   { id: "aerolineas", name: "Aerolíneas Argentinas", browser: true, url: "https://www.aerolineas.com.ar/", gives: "Las tarifas de la aerolínea para cada día del mes, precio final en pesos" },
   { id: "jetsmart", name: "JetSMART", browser: false, url: "https://jetsmart.com/ar/es/", gives: "Su calendario de tarifas, con impuestos" },
   { id: "despegar", name: "Despegar", browser: true, url: "https://www.despegar.com.ar/", gives: "Fechas exactas: lo que vende Despegar, precio final" },
-  { id: "almundo", name: "Almundo", browser: false, url: "https://almundo.com.ar/", gives: "Fechas exactas: lo que vende Almundo, precio final" },
+  { id: "almundo", name: "Almundo", browser: false, url: "https://almundo.com.ar/", gives: "Fechas exactas y hoteles: lo que vende Almundo, precio final" },
 ];
 
-export const siteName = (id: SourceId) => SITES.find((s) => s.id === id)?.name ?? SOURCE_NAME[id] ?? id;
-
-const SOURCE_NAME: Partial<Record<SourceId, string>> = { duffel: "Duffel", travelpayouts: "Aviasales", liteapi: "LiteAPI", demo: "Datos de ejemplo" };
+export const siteName = (id: SourceId) => SITES.find((s) => s.id === id)?.name ?? "Datos de ejemplo";
 
 /** De donde sale un precio, para el detalle. */
 export const SOURCE_LABEL: Record<SourceId, string> = {
@@ -64,9 +55,6 @@ export const SOURCE_LABEL: Record<SourceId, string> = {
   jetsmart: "Calendario de tarifas de JetSMART, con impuestos",
   despegar: "Despegar, precio final",
   almundo: "Almundo, precio final",
-  duffel: "Tarifa de la aerolínea en el momento (Duffel)",
-  travelpayouts: "Tarifa vista en los últimos días (datos de Aviasales)",
-  liteapi: "Tarifa del hotel (LiteAPI)",
   demo: "Datos de ejemplo",
 };
 
@@ -75,26 +63,22 @@ export const siteOn = (s: Settings, id: SiteId) => s.sites[id] && (!SITES.find((
 
 function demoSources(): Sources {
   return {
-    flights: [{ id: "demo", month: async (q) => demoMonth(q, q.adults + q.children.length), exact: async (q) => demoOffers(q), anywhere: true }],
+    flights: [{ id: "demo", month: async (q) => demoMonth(q, q.adults + q.children.length), exact: async (q) => demoOffers(q) }],
     stays: async (q, n) => demoStays(q, n),
-    staysId: "demo",
     rates: () => rates().catch(() => ({ USD: 1.08, EUR: 1, ARS: 1750 })),
   };
 }
 
 export function sourcesFor(s: Settings): Sources {
   if (s.demo) return demoSources();
-  const k = s.keys;
   const flights: FlightProvider[] = [];
   if (siteOn(s, "turismocity")) flights.push({ id: "turismocity", month: tcMonth });
   if (siteOn(s, "aerolineas")) flights.push({ id: "aerolineas", month: arMonth, exact: arExact });
   if (siteOn(s, "jetsmart")) flights.push({ id: "jetsmart", month: jsMonth });
   if (siteOn(s, "despegar")) flights.push({ id: "despegar", exact: despegarExact });
   if (siteOn(s, "almundo")) flights.push({ id: "almundo", exact: almundoExact });
-  if (k.travelpayouts) flights.push({ id: "travelpayouts", month: (q) => tpMonth(k.travelpayouts, q, q.adults + q.children.length), anywhere: true });
-  if (k.duffel) flights.push({ id: "duffel", exact: (q) => duffelOffers(k.duffel, q) });
-  if (!flights.length && !k.liteapi) return demoSources();
-  return { flights, stays: k.liteapi ? (q, n) => liteStays(k.liteapi, q, n) : null, staysId: "liteapi", rates };
+  if (!flights.length) return demoSources();
+  return { flights, stays: siteOn(s, "almundo") ? almundoStays : null, rates };
 }
 
 /** Todo sale de demo.ts ("Use demo data" o ninguna fuente disponible). */
@@ -219,7 +203,7 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
     errors: [],
     at: Date.now(),
   };
-  // Un mismo error en varios meses (una clave mala, un desafio) sale una sola vez, sin el mes.
+  // Un mismo error en varios meses (un rechazo, un desafio) sale una sola vez, sin el mes.
   const fail = (what: string, e: unknown) => {
     if (e instanceof ChallengeError && !result.blocked.includes(e.site as SiteId)) result.blocked.push(e.site as SiteId);
     const msg = (e as Error).message ?? String(e);
@@ -240,10 +224,7 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
 
   // ---------- vuelos ----------
   if (needsFlight(q)) {
-    const providers = src.flights.filter((p) => q.destination || p.anywhere);
-    if (!providers.length) {
-      result.errors.push(q.destination ? "No hay ningún sitio de vuelos prendido: prendé uno en Ajustes." : "Para buscar a cualquier lado hace falta la clave de Aviasales (Ajustes → APIs).");
-    }
+    const providers = src.flights;
     const tasks = flightTasks(q, providers, onSale, currency, now, result.notes);
     const byProvider = new Map<FlightProvider, Task[]>();
     for (const t of tasks) byProvider.set(t.p, [...(byProvider.get(t.p) ?? []), t]);
@@ -272,8 +253,8 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
   // ---------- estadias ----------
   if (needsStay(q)) {
     if (!src.stays) {
-      if (q.kind === "stay") result.errors.push("Para buscar estadías hace falta la clave de LiteAPI (Ajustes → APIs).");
-      else result.notes.push("Sin precios de estadía: hace falta la clave de LiteAPI (Ajustes → APIs). Se muestran solo los vuelos.");
+      if (q.kind === "stay") result.errors.push("Los hoteles salen de Almundo: prendelo en Ajustes → Sitios.");
+      else result.notes.push("Sin precios de estadía: los hoteles salen de Almundo, que está apagado (Ajustes → Sitios). Se muestran solo los vuelos.");
     } else {
       const wanted: { dest: string; checkin: string; checkout: string }[] = [];
       if (q.kind === "stay") {
@@ -299,7 +280,7 @@ export async function search(q: Query, settings: Settings, src: Sources, onProgr
         const nights = diffDays(w.checkin, w.checkout);
         try {
           const list = await src.stays!(
-            { place: place(w.dest)!, checkin: w.checkin, checkout: w.checkout, adults: q.adults, children: q.children, rooms: q.rooms, currency, nationality: settings.nationality, minStars: q.filters.minStars },
+            { place: place(w.dest)!, checkin: w.checkin, checkout: w.checkout, adults: q.adults, children: q.children, rooms: q.rooms, minStars: q.filters.minStars },
             nights,
           );
           result.stays[stayKey(w.dest, w.checkin, w.checkout)] = list.map((s) => inCurrency(s, currency, table));
@@ -364,7 +345,7 @@ function stayTrip(s: Stay, dest: string, currency: string): Trip {
   };
 }
 
-const stayOk = (s: Stay, f: Filters) => s.stars >= f.minStars && (!f.minRating || (s.rating ?? 0) >= f.minRating) && !(f.refundable && s.refundable === false);
+const stayOk = (s: Stay, f: Filters) => s.stars >= f.minStars && !(f.refundable && s.refundable === false);
 
 /** Los viajes de un resultado segun los filtros: cada vuelo con el hotel mas barato que los pasa. */
 export function combine(r: SearchResult, q: Query, f: Filters): Trip[] {
@@ -402,7 +383,7 @@ export function seasonalEstimates(q: Query, trips: Trip[], later: string[]): Tri
     const depart = addMonths(best.depart, 12);
     out.push({ ...best, id: `est:${m}:${best.id}`, depart, ret: best.ret ? addMonths(best.ret, 12) : null, estimate: true });
   }
-  return q.destination ? out : out.slice(0, 6);
+  return out;
 }
 
 /** El total mas barato de cada dia de salida, para el calendario. */
@@ -439,7 +420,7 @@ export async function priceStaysFor(r: SearchResult, q: Query, flights: Flight[]
   const table = await src.rates().catch(() => ({}) as Rates);
   await pool(wanted, 3, async ([dest, checkin, checkout]) => {
     const list = await src.stays!(
-      { place: place(dest)!, checkin, checkout, adults: q.adults, children: q.children, rooms: q.rooms, currency: r.currency, nationality: settings.nationality, minStars: q.filters.minStars },
+      { place: place(dest)!, checkin, checkout, adults: q.adults, children: q.children, rooms: q.rooms, minStars: q.filters.minStars },
       diffDays(checkin, checkout),
     );
     r.stays[stayKey(dest, checkin, checkout)] = list.map((s) => inCurrency(s, r.currency, table));
@@ -447,12 +428,12 @@ export async function priceStaysFor(r: SearchResult, q: Query, flights: Flight[]
   return wanted.length;
 }
 
-/** Las fuentes que cotizan fechas exactas en el momento ("Check live price"). */
+/** Las fuentes que cotizan fechas exactas en el momento ("Ver precio de hoy"). */
 export const liveSources = (src: Sources) => src.flights.filter((p) => p.exact);
 
 /**
- * "Check live price": lo que venden ahora las fuentes de fechas exactas (Aerolineas, Despegar,
- * Almundo, Duffel) para la ruta y las fechas de un viaje, en la moneda de Ajustes, del mas barato
+ * "Ver precio de hoy": lo que venden ahora las fuentes de fechas exactas (Aerolineas, Despegar,
+ * Almundo) para la ruta y las fechas de un viaje, en la moneda de Ajustes, del mas barato
  * al mas caro. Una fuente que falla no corta a las demas.
  */
 export async function liveFares(t: Trip, q: Query, settings: Settings, src = sourcesFor(settings)): Promise<Flight[]> {

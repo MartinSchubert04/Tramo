@@ -1,10 +1,11 @@
 # Sources
 
-Where every price in Tramo comes from. The main sources are the Argentine sites people already
-use, read straight from them without an account. The international APIs are optional, with the
-person's own key.
+Where every price in Tramo comes from: the Argentine sites people already use, read straight from
+them without an account or key. Since v1.0.0 there are no keyed APIs (Duffel, Aviasales and
+LiteAPI were removed: the local sites already cover the routes people search, and hotels come
+from Almundo).
 
-## Argentine sites (no key)
+## Argentine sites
 
 | Site | How it's read | What it gives | File |
 |---|---|---|---|
@@ -13,6 +14,18 @@ person's own key.
 | JetSMART | Direct HTTP (`origin.jsrtff.it.jetsm.art/availability/plain`) | Its fare cache: every flight per date with price including taxes, ARS and USD | `sites/jetsmart.ts` |
 | Despegar | WebView (DataDome): its results page, reading the `flights-busquets/api/v1/web/search` response | Exact dates: what Despegar sells, final price | `sites/despegar.ts` |
 | Almundo | Direct HTTP (`/flights/results/api/clusters`) | Exact dates: what Almundo sells, final price in ARS or USD | `sites/almundo.ts` |
+| Almundo hotels | Direct HTTP: `/bff/home/components/autocomplete/hotels/{city}?brand=almundo` for the city id (`NEW2198`), then `/hotels/results/api/search/{id}?date=in,out&rooms=2!1-7&type=CITY&currencyCode=ARS` | Hotels for a city and dates: stars, board, free cancellation, photo, final price with fees (`rate.price.total_with_service_fee`) in ARS, and a link to Almundo's results | `sites/almundo.ts` |
+
+Almundo hotels are always asked in ARS (USD answers 500 for Argentine cities); `search.ts`
+converts them like any other price.
+
+### Aerolíneas' rate limit
+
+Its API lets about six quick requests through and then answers without CORS headers for a minute
+or two, which the WebView reports as "Failed to fetch". `aerolineas.ts` paces requests with a
+token bucket (a burst of 4, then one every 6 s), and on a throttle waits a minute and retries once;
+if it's still blocked it stops asking for two minutes and the search says so in plain words. A
+12-month search therefore takes a couple of minutes for that site.
 
 Flybondi isn't included: on 2026-12-01 its whole site returned Cloudflare's "Origin DNS error"
 (1016), so there was nothing to read. Turismo City lists its fares anyway.
@@ -46,39 +59,34 @@ node scripts/site.mjs "<url>" "<pattern>" "<js>" 20       # the same HOOK as the
 `SITE_OUT=file.json` saves the captures; trimmed copies live in `src/lib/sites/fixtures/` and
 `sites.test.ts` tests each parser against them.
 
-## Optional APIs (your own key, Settings → APIs)
-
-| Part | Source | What it adds | Cost |
-|---|---|---|---|
-| Calendar and Anywhere | [Aviasales Data API](https://support.travelpayouts.com/hc/en-us/articles/203956163) | International routes and the only source for "Anywhere" | Free |
-| Exact dates | [Duffel](https://duffel.com/docs/api/v2/offer-requests) | Live offers from airlines worldwide (NDC and GDS) | Free search up to a 1500:1 search-to-booking ratio, about USD 0.005 per search beyond it; Tramo never books |
-| Stays | [LiteAPI](https://docs.liteapi.travel/reference) | Hotel rates for Flight + stay and Stay | Free account |
-
 ## Currency
 
 Prices are converted to the Settings currency with official rates: the European Central Bank's
 (Frankfurter) and, for the peso, the BCRA's official dollar
 (`api.bcra.gob.ar/estadisticascambiarias/v1.0/Cotizaciones/USD`). The original amount stays in
-`original` and shows in the detail. Argentine sites' final prices already include their taxes;
-foreign sources don't include the RG5617 perception charged when paying in pesos.
+`original` and shows in the detail. The sites' final prices already include their taxes, but not
+the RG5617 perception charged on dollar fares paid in pesos.
 
 ## How a search uses them
 
 `src/lib/search.ts`:
 
-1. **Range or next N months** → every calendar source (Turismo City, Aerolíneas, JetSMART, Aviasales)
+1. **Range or next N months** → every calendar source (Turismo City, Aerolíneas, JetSMART)
    for every month on sale, sources in parallel, months three at a time (WebView sites one at a
    time). Without any calendar source: six sample dates with the exact-date sources.
-2. **Exact dates** → every exact-date source (Aerolíneas, Despegar, Almundo, Duffel) plus the
+2. **Exact dates** → every exact-date source (Aerolíneas, Despegar, Almundo) plus the
    calendars filtered to that day.
 3. Duplicates (same route, times and airline) keep the cheapest. Each result says its site.
 4. **Check live price** in a trip asks the exact-date sources for those dates and lists what each
    sells, with a link to buy it there.
-5. **Months not on sale yet** (more than ~330 days out): a seasonal estimate, labeled `[est]`.
-6. **Stays**: LiteAPI (key) for the 16 cheapest flights; more on demand from the calendar.
+5. **Months not on sale yet** (more than ~330 days out): a seasonal estimate, labeled "Estimado".
+6. **Stays**: Almundo hotels for the 16 cheapest flights with distinct dates; more on demand by
+   tapping a day in the calendar. With Almundo off there are no stays.
+7. **Watched searches** run the same search again (every 12 h, every 3 h with a price alert) and
+   notify when the cheapest drops below the alert (`watch.svelte.ts`).
 
 With "Use demo data" on, or every source off, everything comes from `providers/demo.ts`, labeled
-`[demo]`; demo data is never mixed with real data.
+"Ejemplo"; demo data is never mixed with real data.
 
 ## Discarded
 
@@ -88,3 +96,4 @@ With "Use demo data" on, or every source off, everything comes from `providers/d
 | Calling Turismo City, Aerolíneas or Despegar directly over HTTP | Cloudflare, a token minted by the page, and DataDome: answers 403 or 401 without a real browser |
 | A captcha-solving service | Paid, and the one-time manual solve in the WebView is enough |
 | Google Flights scraping | Not an Argentine site, already one tap away from every result |
+| Keyed international APIs (Duffel, Aviasales, LiteAPI) | Removed in v1.0.0: a key per person to get and paste, and the Argentine sites already cover the searches; "Anywhere" left with Aviasales |

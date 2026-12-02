@@ -20,7 +20,6 @@ export function emptyFilters(): Filters {
     weekdays: [],
     airlinesOut: [],
     minStars: 0,
-    minRating: 0,
     refundable: false,
     sort: "total",
   };
@@ -50,7 +49,6 @@ export function passes(t: Trip, f: Filters): boolean {
   const st = t.stay;
   if (st) {
     if (st.stars < f.minStars) return false;
-    if (f.minRating && (st.rating ?? 0) < f.minRating) return false;
     if (f.refundable && st.refundable === false) return false;
   }
   return true;
@@ -74,7 +72,6 @@ export function activeFilters(f: Filters): number {
     Number(f.weekdays.length > 0) +
     Number(f.airlinesOut.length > 0) +
     Number(f.minStars > 0) +
-    Number(f.minRating > 0) +
     Number(f.refundable)
   );
 }

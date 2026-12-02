@@ -84,7 +84,6 @@ export const AIRLINES: Record<string, [string, string]> = {
   "6E": ["IndiGo", "https://www.goindigo.in"],
   VS: ["Virgin Atlantic", "https://www.virginatlantic.com"],
   DY: ["Norwegian", "https://www.norwegian.com"],
-  ZZ: ["Duffel Airways (test)", "https://duffel.com"],
 };
 
 export const airlineName = (code: string) => AIRLINES[code]?.[0] ?? code;

@@ -1,7 +1,7 @@
 {
   "name": "tramo",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -20,6 +20,7 @@
     "@lucide/svelte": "1.57.0",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-http": "2.10.0",
+    "@tauri-apps/plugin-notification": "2.8.1",
     "@tauri-apps/plugin-opener": "2.7.3"
   },
   "devDependencies": {

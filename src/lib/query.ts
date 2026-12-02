@@ -43,9 +43,9 @@ export const hasReturn = (q: Query) => q.roundTrip || q.kind === "stay";
 /** Que le falta a la busqueda para poder correr; null si esta lista. */
 export function problem(q: Query, now = today()): string | null {
   if (needsFlight(q) && !place(q.origin)) return "Elegí desde dónde salís";
-  if (needsStay(q) && !q.destination) return "Elegí dónde te querés quedar";
-  if (q.destination && !place(q.destination)) return "Elegí un destino de la lista";
-  if (q.destination && q.destination === q.origin && needsFlight(q)) return "El origen y el destino son el mismo";
+  if (!q.destination) return needsFlight(q) ? "Elegí a dónde vas" : "Elegí dónde te querés quedar";
+  if (!place(q.destination)) return "Elegí un destino de la lista";
+  if (q.destination === q.origin && needsFlight(q)) return "El origen y el destino son el mismo";
   if (q.adults < 1) return "Tiene que viajar al menos un adulto";
   if (q.when === "exact") {
     if (q.depart <= now) return "La fecha de ida ya pasó";
@@ -74,7 +74,7 @@ export function summary(q: Query): string {
 
 /** Titulo corto: "Buenos Aires → Madrid · próximos 12 meses". */
 export function title(q: Query): string {
-  const to = q.destination ? cityOf(q.destination) : "Cualquier lado";
+  const to = q.destination ? cityOf(q.destination) : "—";
   const route = needsFlight(q) ? `${cityOf(q.origin)} → ${to}` : `Estadía en ${to}`;
   return `${route} · ${whenText(q)}`;
 }

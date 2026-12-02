@@ -1,7 +1,11 @@
 // Estado de la app que se guarda en el celular (localStorage del WebView, dentro de los datos de
-// la app): Ajustes con las claves, la busqueda que se esta armando, las recientes y las
-// vigiladas. El ultimo resultado vive solo en memoria. normalize() acepta datos de versiones
-// anteriores: un campo nuevo necesita su valor por defecto aca.
+// la app): Ajustes, la busqueda que se esta armando, las recientes y las vigiladas. El ultimo
+// resultado vive solo en memoria. normalize() acepta datos de versiones anteriores: un campo nuevo
+// necesita su valor por defecto aca.
+//
+// v1.0.0 saco las APIs con clave (Duffel, Aviasales, LiteAPI) y con ellas "a cualquier lado": las
+// claves guardadas se descartan y las busquedas sin destino dejan de estar en recientes y
+// vigiladas (no se pueden correr); el borrador queda sin destino para elegir uno.
 import { defaultQuery, normalize as normalizeQuery } from "./query";
 import type { Query, SearchResult, Settings, Watch } from "./types";
 
@@ -18,9 +22,7 @@ export function defaultSettings(): Settings {
   return {
     theme: "neovim",
     currency: "USD",
-    nationality: "AR",
     home: "BUE",
-    keys: { duffel: "", travelpayouts: "", liteapi: "" },
     sites: { turismocity: true, aerolineas: true, jetsmart: true, despegar: true, almundo: true },
     demo: false,
   };
@@ -29,17 +31,22 @@ export function defaultSettings(): Settings {
 export function normalize(raw: unknown): Data {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Data>;
   const s = defaultSettings();
+  // Campo por campo: lo que ya no existe (las claves, la nacionalidad) queda afuera.
+  const old: Partial<Settings> = r.settings ?? {};
   const settings: Settings = {
-    ...s,
-    ...(r.settings ?? {}),
-    keys: { ...s.keys, ...(r.settings?.keys ?? {}) },
-    sites: { ...s.sites, ...(r.settings?.sites ?? {}) },
+    theme: old.theme ?? s.theme,
+    currency: old.currency ?? s.currency,
+    home: old.home ?? s.home,
+    sites: { ...s.sites, ...(old.sites ?? {}) },
+    demo: old.demo ?? s.demo,
   };
   return {
     settings,
     draft: r.draft ? normalizeQuery(r.draft) : defaultQuery(settings.home),
-    recent: (r.recent ?? []).map((q) => normalizeQuery(q)),
-    watches: (r.watches ?? []).map((w) => ({ ...w, query: normalizeQuery(w.query), history: w.history ?? [] })),
+    recent: (r.recent ?? []).map((q) => normalizeQuery(q)).filter((q) => q.destination),
+    watches: (r.watches ?? [])
+      .map((w) => ({ ...w, query: normalizeQuery(w.query), history: w.history ?? [], target: w.target ?? null, notified: w.notified ?? null }))
+      .filter((w) => w.query.destination),
   };
 }
 

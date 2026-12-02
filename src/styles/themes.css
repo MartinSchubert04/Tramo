@@ -2,8 +2,8 @@
    importante, JetBrains Mono) y sus paletas. Los componentes no tienen colores fijos: todo sale
    de estas variables. Un tema nuevo = un bloque aca + una linea en THEMES (src/lib/ui.svelte.ts).
 
-   --syn-* son los colores de "resaltado de sintaxis" (como la terminal de Ethereon): claves,
-   textos, numeros y palabras clave en la busqueda y los resultados. --cheap/--mid/--pricey
+   --syn-* son los colores de "resaltado de sintaxis" (como la terminal de Ethereon): quedan para
+   detalles como las estrellas de los hoteles y el calendario. --cheap/--mid/--pricey
    pintan el calendario de precios. */
 
 :root,

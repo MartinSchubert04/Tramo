@@ -1,12 +1,12 @@
 # CLAUDE.md
 
 Tramo: a phone app to find the cheapest way to travel, as a flight, a stay, or both. Give it an
-origin and a destination (or "anywhere"), exact dates, a date range or "the next N months" (up to
-two years), filter however you like, and it ranks the options. Prices come from the Argentine
-sites people use (Turismo City, Aerolíneas Argentinas, JetSMART, Despegar, Almundo), read straight
-from them without an account, plus optional international APIs with a key (Duffel, Aviasales,
-LiteAPI). Svelte 5 + Vite with Ethereon's Neovim look, shipped as an Android APK built with Tauri 2,
-with Haze's in-app updates from GitHub Releases.
+origin and a destination, exact dates, a date range or "the next N months" (up to two years),
+filter however you like, and it ranks the options. Prices come from the Argentine sites people use
+(Turismo City, Aerolíneas Argentinas, JetSMART, Despegar, Almundo, and Almundo's hotels), read
+straight from them without an account or key. Watched searches can have a price alert that sends
+an Android notification. Svelte 5 + Vite with Ethereon's Neovim palette in a friendly card layout,
+shipped as an Android APK built with Tauri 2, with Haze's in-app updates from GitHub Releases.
 
 ## Where each decision lives
 
@@ -14,7 +14,7 @@ with Haze's in-app updates from GitHub Releases.
 |---|---|
 | What the app does and how to run it | `README.md` |
 | Stages, what's missing, discarded alternatives | `docs/PLAN.md` |
-| Which site or API gives what, how each is read, how to fix one that changed | `docs/sources.md` |
+| Which site gives what, how each is read, how to fix one that changed | `docs/sources.md` |
 | How the interface should look | `DESIGN.md` |
 | The APK: plugins, build, CI, signing, updates | `docs/android.md` |
 | What each module does | header comment of each file in `src/lib/`, `src/components/`, `src/views/` |
@@ -43,7 +43,7 @@ The emulator is slow (time and tokens): don't use it by default.
 
 - **Confident it's right** (a text, a value, logic covered by tests): don't look at it.
 - **Needs a look** (layout, a new screen): headless Chrome at phone size against `npm run dev`
-  with demo data (no keys), driven with `scripts/cdp.mjs`:
+  with demo data (Ajustes → Datos de ejemplo), driven with `scripts/cdp.mjs`:
   `chrome --headless=new --remote-debugging-port=9222 --window-size=412,915 --force-device-scale-factor=2 http://localhost:5173`
   then `node scripts/cdp.mjs eval "<js>"` and `node scripts/cdp.mjs shot shot.png`.
 - **Only on the emulator or a phone**: things that depend on the APK (the WebView sites, plugin-http,
@@ -86,12 +86,12 @@ src/lib/                  logic without UI (tested with vitest)
   types.ts                data model: Query, Flight, Stay, Trip, SearchResult, Settings, Watch
   search.ts               the orchestrator: which source for what, month scan, stays for the best
                           flights, currency, seasonal estimates; combine() builds trips per filters
-  sites/                  Argentine sites, no key: turismocity.ts, aerolineas.ts, despegar.ts
-                          (WebView), jetsmart.ts, almundo.ts (direct HTTP); scraper.ts (bridge to
-                          Scraper.kt), hook.ts (script injected in their pages), legs.ts (pairing
-                          one-way legs into round trips), fixtures/ (real trimmed responses)
-  providers/              optional APIs with a key: travelpayouts.ts (month calendar), duffel.ts
-                          (live offers), liteapi.ts (hotels); demo.ts (made-up data)
+  sites/                  Argentine sites: turismocity.ts, aerolineas.ts (paced: its API throttles),
+                          despegar.ts (WebView), jetsmart.ts, almundo.ts (flights and hotels, direct
+                          HTTP); scraper.ts (bridge to Scraper.kt), hook.ts (script injected in their
+                          pages), legs.ts (pairing one-way legs into round trips), fixtures/ (real
+                          trimmed responses)
+  providers/              demo.ts (made-up data, labeled "Ejemplo")
   filters.ts              filters and sorting, applied after searching (no refetch)
   dates.ts                YYYY-MM-DD in UTC, months to scan, the ~330-day sale limit
   query.ts                defaults, validation, the summary in words ("Vuelo · ida y vuelta · 2 adultos"), normalize()
@@ -99,17 +99,20 @@ src/lib/                  logic without UI (tested with vitest)
                           country (Spanish or English, aliases like "inglaterra", "eeuu")
   fx.ts                   ECB rates (Frankfurter) and the BCRA's official dollar for ARS, cached 12 h
   links.ts                official airline sites, Google Flights and Google Hotels links
-  native.ts               browser vs APK: HTTP (Vite proxy or plugin-http), opening links
+  native.ts               browser vs APK: HTTP (Vite proxy or plugin-http), opening links, notifications
   store.svelte.ts         settings, draft, recent, watches in localStorage; normalize() for old data
-  watch.svelte.ts         watched searches, price history, refresh on open
+  watch.svelte.ts         watched searches, price history, price alerts and their notification,
+                          refresh on open / on return / every 30 min
   run.svelte.ts           running a search from the UI, progress
   nav.svelte.ts           tabs, sheets and the phone's Back button (from GymTrack)
   ui.svelte.ts            toasts, confirm, themes, motion (from GymTrack)
   updater.svelte.ts       in-app updates (from GymTrack/Haze)
-src/components/           reusable pieces: Sheet (floating window), Picker (Telescope), Calendar,
-                          TripLine, TripSheet, FilterSheet, WhenSheet, TravellersSheet, StatusLine
+src/components/           reusable pieces: Sheet (bottom sheet), Picker (Telescope), Calendar,
+                          TripLine, TripSheet, FilterSheet, WhenSheet, TravellersSheet, AlertSheet,
+                          TabBar
 src/views/                one per tab: Search, Results, Watch, Settings
-src/styles/               themes.css (Ethereon's Neovim theme and palettes), base.css (shared pieces)
+src/styles/               themes.css (Ethereon's Neovim theme and palettes), base.css (shared pieces:
+                          top bar, tab bar, cards, rows, pills, switches)
 scripts/places.mjs        builds the airport list; cdp.mjs drives headless Chrome; sniff.mjs and
                           site.mjs inspect a site's requests and test an adapter
 src-tauri/                the Android app (Tauri 2): plugins, and gen/android committed with Updater.kt
@@ -120,18 +123,17 @@ src-tauri/                the Android app (Tauri 2): plugins, and gen/android co
 ## Project rules
 
 - **One adapter per site.** What Tramo knows about a site (URLs, patterns, fields) lives only in its
-  file in `sites/` (or `providers/` for keyed APIs), with a pure parser tested against a trimmed real
-  response in `fixtures/`. A new source = that file plus one line in `sourcesFor` (and `SITES`).
+  file in `sites/`, with a pure parser tested against a trimmed real response in `fixtures/`. A new source = that file plus one line in `sourcesFor` (and `SITES`).
 - **Read like a person would.** One page load per site to get its session, then its own API from
   inside that page; one site's requests one at a time (`serial`). No captcha solvers: a challenge
   is solved once by the person (Settings → Sites → Open, or Verify in Results).
 - **Say where each price comes from.** Live airline fares, recent cached fares, estimates and demo
   data are labeled as such in the UI; an estimate is never shown as a price.
-- **Keys and sessions stay on the phone.** Keys live in Settings (localStorage inside the app's
-  data) and are only sent to their own API; site cookies live in the WebView's CookieManager.
-  Never commit a key, never log one.
+- **Sessions stay on the phone.** Site cookies live in the WebView's CookieManager; searches,
+  watches and alerts in localStorage. No backend, no keys (removed in v1.0.0); never add a
+  secret to the repo or a log.
 - **Filters don't refetch.** Anything that can be decided after searching goes in `filters.ts` or
-  `combine()`; only what the APIs need (direct only, minimum stars) goes into requests.
+  `combine()`; only what the sites need (direct only, minimum stars) goes into requests.
 - **Old data must keep loading.** A new field gets a default in `normalize()` (`store.svelte.ts`,
   `query.ts`); a breaking change is a major version with a migration.
 - **Themes only through variables.** Colors live in `src/styles/themes.css`; components have no

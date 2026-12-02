@@ -1,31 +1,32 @@
 # DESIGN.md
 
 Tramo's design system. Format: [awesome-design-md](https://github.com/VoltAgent/awesome-design-md)
-(nine sections). It takes Ethereon's Neovim theme (colors, palettes, JetBrains Mono) and turns
-Neovim's pieces into a phone interface. Read before touching the interface.
+(nine sections). It takes Ethereon's Neovim theme (colors, palettes, JetBrains Mono) and uses it
+for a regular, friendly travel app. Read before touching the interface.
 
-**Since v0.3.0** the Search screen and the place picker look like a regular travel app (rounded
-cards, icons, plain labels, a big Search button) and every text is in Spanish: Martin found the
-command line and numbered lines on Search "muy de programador". The Neovim furniture stays where
-it reads as data (Results list, trip detail, statusline).
+**History.** v0.1–v0.2 dressed every screen as Neovim (winbar path, statusline tabs, numbered
+lines, `[source]` tags). Martin found it "muy de programador": v0.3.0 made Search a plain travel
+form, and **v1.0.0 did the same to every screen** (Results, trip detail, Vigiladas, Ajustes, the
+tab bar). What's left of Neovim is the palette, the monospace font and the Telescope-like picker.
 
 ## 1. Visual theme and atmosphere
 
-A travel search that feels like an editor: near-black, grays, one bright color for what matters,
-everything in monospace. Neovim's furniture carries the identity, not decoration:
+Near-black, grays, one bright color for what matters, everything in monospace. Screens are built
+from rounded cards on the page background:
 
-- **Winbar** at the top: the screen as a path (`tramo://results/BUE→MAD`).
-- **Statusline** at the bottom, which is also the tab bar: the active tab is the mode block,
-  inverted and in capitals (`RESULTS 42`), the others are lowercase buffer names.
-- **Buffers**: lists are lines with a line number in the gutter, hairline separators.
-- **Floating windows**: sheets with the title on the border (`─ Filters`).
-- **Picker**: a search field with a magnifier; typing a country shows "Reino Unido · 41
-  aeropuertos" and lists them.
-- **Empty buffers** show `~` lines.
+- **Top bar** on every tab but Search: a big title and one line under it (the route, a hint),
+  icon buttons on the right (watch, filters, refresh).
+- **Search** has no bar: the brand, "¿A dónde querés ir?" and the form, sized to fit a phone
+  screen without scrolling.
+- **Cards** hold everything: a trip, a watched search, a group of settings rows, a key/value block.
+- **Tab bar** at the bottom: an icon and a short label per tab, the active one in a pill; counts
+  as a small badge on the icon (capped at `999+`, so it never pushes the label out).
+- **Sheets** rise from the bottom with a title and a close button.
+- **Empty states**: a round icon, a title, one sentence and a button to what to do next.
 
-- **Density:** medium-high. 46 px lines, 12–14 px padding.
+- **Density:** medium. Rows 46–56 px, 12–16 px padding.
 - **Voice:** literal, in Spanish with "vos". "Buscar vuelos", "Filtros", "Ver precio de hoy",
-  "Comprar en Iberia". The vim flavor is in the furniture, never in labels a person has to decode.
+  "Comprar en Iberia", "Avisame si baja de". No jargon a person has to decode.
 
 ## 2. Colors and roles
 
@@ -33,16 +34,13 @@ All colors are variables in `src/styles/themes.css`; components have none of the
 
 | Variable | Role |
 |---|---|
-| `--bg`, `--panel`, `--panel-2` | Page, buffers and sheets, raised controls |
-| `--line`, `--line-strong` | Hairlines, control borders |
-| `--text`, `--text-2`, `--text-3` | Primary, secondary, gutter and hints |
-| `--accent`, `--accent-ink` | Mode block, primary button, selection |
-| `--syn-key` | Keys in key/value lines (`from`, `when`), links |
-| `--syn-num` | Airport codes, numbers, stars |
-| `--syn-str` | Hotel names, "ok" values |
-| `--syn-kw` | The command line, month titles, prompts |
-| `--syn-op` | Arrows and operators (`→`) |
-| `--cheap`, `--mid`, `--pricey` | Calendar thirds, the cheapest total |
+| `--bg`, `--panel`, `--panel-2` | Page, cards and sheets, raised controls |
+| `--line`, `--line-strong` | Hairlines inside cards, control borders |
+| `--text`, `--text-2`, `--text-3` | Primary, secondary, hints |
+| `--accent`, `--accent-ink` | Primary button, active tab and segment, icons in rows, the trend line |
+| `--syn-num` | Hotel stars |
+| `--syn-key`, `--syn-kw`, `--syn-op`, `--syn-str` | Small details (calendar month titles, toast icons) |
+| `--cheap`, `--mid`, `--pricey` | Calendar thirds, the cheapest total, a watch under its alert |
 | `--ok`, `--warn`, `--danger` | Live fares and price drops; estimates and demo; errors and rises |
 
 | Theme | Background | Accent | From |
@@ -54,27 +52,34 @@ All colors are variables in `src/styles/themes.css`; components have none of the
 
 ## 3. Typography
 
-JetBrains Mono for everything (bundled, 400 and 700). 14 px base; 12–12.5 px for secondary lines;
-26 px bold for the total in a trip's detail. Columns of prices use `tabular-nums` (`.num`).
+JetBrains Mono for everything (bundled, 400 and 700). 14 px base; 12–13 px for secondary lines;
+21–22 px bold for screen titles; 20–26 px bold for a watched price and a trip's total. Prices use
+`tabular-nums` (`.num`).
 
 ## 4. Components
 
-| Component | File | Notes |
+| Component | Where | Notes |
 |---|---|---|
-| Line | `.line` in `base.css` | Grid `gutter / body / right`; `.cur` lights the gutter number |
-| Statusline | `StatusLine.svelte` | Four tabs; counts next to results and watch |
-| Sheet | `Sheet.svelte` | Bottom floating window; `full` for the picker; Back closes it |
-| Picker | `Picker.svelte` | Search field, country header, recent places, "Cualquier lado" option |
+| Top bar | `.topbar` in `base.css` | `.heading` with `h1` and `.sub`; icon buttons after it |
+| Tab bar | `TabBar.svelte` | Four tabs with lucide icons; `badge()` in `format.ts` caps counts at `999+` |
+| Card | `.card` | Rounded panel; `.item` rows (`.txt` with `.name`/`.desc`, control on the right), `.kv` key/value rows |
+| Segmented | `.seg` | Kind of trip, round trip or one way, list or calendar |
+| Switch | `.switch` | A checkbox styled as a toggle (sites, demo data) |
+| Pills | `.pill` (`ok`, `warn`, `bad`, `best`) | Where a price comes from, "El más barato", price change in Vigiladas |
+| Chips | `.chip` | Toggles and quick choices (themes, −10 %) |
+| Sheet | `Sheet.svelte` | Bottom sheet; `full` for the picker; Back closes it; `footer` snippet for actions |
+| Picker | `Picker.svelte` | Search field, country header, recent places |
 | Calendar | `Calendar.svelte` | Month grids, Monday first, cells colored by thirds, ★ cheapest |
-| TripLine | `TripLine.svelte` | Route, dates and nights, airline/stops/time, hotel, total and split |
-| TripSheet | `TripSheet.svelte` | Source of each price, segments, official links, other hotels |
-| Chips | `.chip` | Toggles; the on state gets a `●` and the accent border |
-| Tags | `[turismocity]` `[aerolineas]` … `[estimado]` `[ejemplo]` | Where a price comes from, always visible |
+| TripLine | `TripLine.svelte` | A result card: route, dates and nights, airline/stops/time, hotel, total and split, source pill |
+| TripSheet | `TripSheet.svelte` | Total, flight and stay as `.kv` cards, buy/compare buttons, today's fares, other hotels |
+| AlertSheet | `AlertSheet.svelte` | A watch's price alert: numeric field, −5/−10/−20 % chips, save or remove |
+| Progress | `.progress` | The search's bar, with what is being asked |
 
 ## 5. Layout
 
-One column, max 720 px. Winbar sticky at the top, statusline fixed at the bottom (hidden while
-the keyboard is open), content padded for both safe areas.
+One column, max 720 px. The top bar scrolls with the page; the tab bar is fixed at the bottom
+(hidden while the keyboard is open); content padded for both safe areas. Search must fit a
+412×740 screen without scrolling up to the Search button.
 
 ## 6. Depth
 
@@ -82,18 +87,20 @@ Flat. Only sheets and toasts have a shadow (`--pop-shadow`); the backdrop dims t
 
 ## 7. Motion
 
-Sheets rise (280 ms), toasts slide in, progress spinners turn. All of it goes to zero with
-"reduce motion".
+Sheets rise (280 ms), toasts slide in, spinners turn, the progress bar grows. All of it goes to
+zero with "reduce motion".
 
 ## 8. Touch
 
-Targets ≥ 36 px (lines 46 px, buttons 40 px, the main Search 48 px). Steppers instead of number
-keyboards for counts; `inputmode="numeric"` where a number is typed. Toasts dismiss with a swipe.
+Targets ≥ 36 px (rows 46–56 px, buttons 40 px, the main Search 52 px). Steppers instead of number
+keyboards for counts; `inputmode="numeric"` where a number is typed (max price, price alert).
+Toasts dismiss with a swipe.
 
 ## 9. Do and don't
 
-- Do label every price with its source. Don't show an estimate without `[estimado]`.
-- Do keep the vim furniture where it shows data (gutter in Results, statusline). Don't bring it
-  back to Search, and don't put vim jargon in labels ("Filtros", not ":set").
-- Do use the syntax colors for meaning (codes in `--syn-num`, keys in `--syn-key`). Don't add
-  colors outside `themes.css`.
+- Do label every price with its source (a pill: the site, "Estimado", "Ejemplo"). Don't show an
+  estimate as a price.
+- Do say things in words ("1 escala", "hace 2 h", "Te avisamos si baja de USD 1.650"). Don't bring
+  back line numbers, `[tags]`, paths or `:commands`.
+- Do keep one bright color for what matters (the cheapest, the primary action). Don't add colors
+  outside `themes.css`.

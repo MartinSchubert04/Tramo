@@ -10,7 +10,8 @@ import { calendar, combine, isDemo, liveFares, pool, priceStaysFor, search, sour
 import { defaultSettings, normalize as normalizeData } from "./store.svelte";
 import { HttpError } from "./native";
 import type { Query } from "./types";
-import { duration, isoMinutes, money, stops } from "./format";
+import { alertFor, sparkline } from "./watch.svelte";
+import { badge, duration, money, stops } from "./format";
 
 const NOW = "2026-12-01";
 const q = (o: Partial<Query> = {}): Query => ({ ...defaultQuery("EZE", NOW), destination: "MAD", ...o });
@@ -18,7 +19,7 @@ const settings = { ...defaultSettings(), currency: "EUR" };
 
 type Fn<T> = T | null;
 
-/** Fuentes falsas: un calendario (como Aviasales) y una de fechas exactas (como Duffel), con datos demo. */
+/** Fuentes falsas: un calendario (como Turismo City) y una de fechas exactas (como Despegar), con datos demo. */
 function fake(
   o: { month?: Fn<NonNullable<FlightProvider["month"]>>; offers?: Fn<NonNullable<FlightProvider["exact"]>>; stays?: Sources["stays"]; rates?: Sources["rates"] } = {},
 ): Sources & { calls: string[] } {
@@ -38,8 +39,8 @@ function fake(
         }
       : o.offers;
   const flights: FlightProvider[] = [];
-  if (month) flights.push({ id: "travelpayouts", month, anywhere: true });
-  if (offers) flights.push({ id: "duffel", exact: offers });
+  if (month) flights.push({ id: "turismocity", month });
+  if (offers) flights.push({ id: "despegar", exact: offers });
   return {
     calls,
     flights,
@@ -50,7 +51,6 @@ function fake(
             return demoStays(st, n);
           }
         : o.stays,
-    staysId: "liteapi",
     rates: o.rates ?? (async () => ({ EUR: 1, USD: 1.1 })),
   };
 }
@@ -77,17 +77,11 @@ describe("search", () => {
     expect(r.flights.every((f) => f.depart.startsWith("2027-03-10") && f.ret!.startsWith("2027-03-20"))).toBe(true);
   });
 
-  it("sin calendario muestrea fechas con Duffel y lo avisa", async () => {
+  it("sin calendario muestrea fechas con los sitios de fechas exactas y lo avisa", async () => {
     const src = fake({ month: null });
     const r = await search(q({ when: "range", from: "2027-02-01", to: "2027-04-30" }), settings, src, undefined, NOW);
     expect(src.calls.every((c) => c.startsWith("offers"))).toBe(true);
     expect(r.notes.join(" ")).toMatch(/fechas sueltas/);
-  });
-
-  it("a cualquier lado sin Aviasales es un error claro", async () => {
-    const r = await search(q({ destination: "" }), settings, fake({ month: null }), undefined, NOW);
-    expect(r.errors[0]).toMatch(/Aviasales/);
-    expect(r.flights).toEqual([]);
   });
 
   it("vuelo + hotel cotiza los mejores vuelos y suma el total", async () => {
@@ -106,11 +100,11 @@ describe("search", () => {
     expect(fourStars.every((t) => t.stay!.stars >= 4)).toBe(true);
   });
 
-  it("vuelo + hotel sin clave de hoteles muestra solo vuelos", async () => {
+  it("vuelo + hotel con Almundo apagado muestra solo vuelos", async () => {
     const query = q({ kind: "flight+stay", horizon: 2 });
     const r = await search(query, settings, fake({ stays: null }), undefined, NOW);
     expect(r.staysPriced).toBe(false);
-    expect(r.notes.join(" ")).toMatch(/LiteAPI/);
+    expect(r.notes.join(" ")).toMatch(/Almundo/);
     expect(combine(r, query, query.filters).every((t) => t.stay === null)).toBe(true);
   });
 
@@ -143,30 +137,30 @@ describe("search", () => {
     expect(r.notes[0]).toMatch(/cotizaciones/);
   });
 
-  it("un error de clave en todos los meses sale una sola vez", async () => {
+  it("un rechazo en todos los meses sale una sola vez", async () => {
     const r = await search(
       q({ horizon: 6 }),
       settings,
       fake({
         month: async () => {
-          throw new HttpError(401, "Aviasales rechazó la clave (revisala en Ajustes)");
+          throw new HttpError(403, "JetSMART no dejó consultar (error 403). Probá de nuevo más tarde.");
         },
       }),
       undefined,
       NOW,
     );
-    expect(r.errors).toEqual(["Aviasales rechazó la clave (revisala en Ajustes)"]);
+    expect(r.errors).toEqual(["JetSMART no dejó consultar (error 403). Probá de nuevo más tarde."]);
   });
 
   it("elige las fuentes segun lo prendido", () => {
     // Fuera del APK solo andan los sitios que no necesitan navegador.
     expect(sourcesFor(defaultSettings()).flights.map((p) => p.id)).toEqual(["jetsmart", "almundo"]);
+    expect(sourcesFor(defaultSettings()).stays).not.toBeNull();
     expect(isDemo(defaultSettings())).toBe(false);
     const off = { ...defaultSettings(), sites: { turismocity: false, aerolineas: false, jetsmart: false, despegar: false, almundo: false } };
     expect(isDemo(off)).toBe(true);
-    const keyed = { ...off, keys: { duffel: "", travelpayouts: "tok", liteapi: "" } };
-    expect(sourcesFor(keyed).flights.map((p) => p.id)).toEqual(["travelpayouts"]);
-    expect(sourcesFor(keyed).stays).toBeNull();
+    const noAlmundo = { ...defaultSettings(), sites: { ...defaultSettings().sites, almundo: false } };
+    expect(sourcesFor(noAlmundo).stays).toBeNull();
     expect(isDemo({ ...defaultSettings(), demo: true })).toBe(true);
   });
 
@@ -210,6 +204,7 @@ describe("filters", () => {
 describe("query", () => {
   it("dice que falta", () => {
     expect(problem(q({ origin: "" }), NOW)).toMatch(/salís/);
+    expect(problem(q({ destination: "" }), NOW)).toMatch(/a dónde vas/);
     expect(problem(q({ kind: "stay", destination: "" }), NOW)).toMatch(/quedar/);
     expect(problem(q({ destination: "EZE" }), NOW)).toMatch(/mismo/);
     expect(problem(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-01" }), NOW)).toMatch(/después/);
@@ -220,7 +215,6 @@ describe("query", () => {
   it("resume la busqueda en palabras", () => {
     expect(summary(q({ kind: "flight+stay", adults: 2 }))).toBe("Vuelo + estadía · ida y vuelta · 5–15 noches · 2 adultos");
     expect(summary(q({ kind: "stay", when: "exact", depart: "2027-03-10", ret: "2027-03-15", children: [6] }))).toBe("Estadía · 1 adulto · 1 menor");
-    expect(title(q({ destination: "" }))).toBe("Buenos Aires → Cualquier lado · próximos 12 meses");
     expect(title(q({ when: "exact", depart: "2027-03-10", ret: "2027-03-20" }))).toBe("Buenos Aires → Madrid · 10 mar – 20 mar");
   });
 
@@ -231,8 +225,16 @@ describe("query", () => {
     expect(n.filters.sort).toBe("total");
     const d = normalizeData({ settings: { currency: "BRL", keys: { duffel: "x" } } });
     expect(d.settings.currency).toBe("BRL");
-    expect(d.settings.keys.liteapi).toBe("");
+    expect("keys" in d.settings).toBe(false);
     expect(d.draft.origin).toBe("BUE");
+  });
+
+  it("v1: las busquedas sin destino (cualquier lado) se van y las vigiladas ganan la alerta", () => {
+    const old = { query: q(), id: "a", created: 1, history: [] };
+    const d = normalizeData({ recent: [q({ destination: "" }), q()], watches: [old, { ...old, id: "b", query: q({ destination: "" }) }] });
+    expect(d.recent.length).toBe(1);
+    expect(d.watches.map((w) => w.id)).toEqual(["a"]);
+    expect(d.watches[0]).toMatchObject({ target: null, notified: null });
   });
 });
 
@@ -270,8 +272,9 @@ describe("places y formato", () => {
   it("formatea", () => {
     expect(money(1240.6, "USD")).toBe("USD 1.241");
     expect(duration(135)).toBe("2 h 15 min");
-    expect(isoMinutes("PT2H5M")).toBe(125);
     expect(stops(0)).toBe("directo");
+    expect(badge(42)).toBe("42");
+    expect(badge(1000)).toBe("999+");
     expect(convert(110, "USD", "EUR", { EUR: 1, USD: 1.1 })).toBeCloseTo(100);
     expect(convert(1, "XXX", "EUR", { EUR: 1 })).toBeNull();
   });
@@ -301,5 +304,31 @@ describe("priceStaysFor", () => {
     expect(await priceStaysFor(r, query, flights, settings, src)).toBeGreaterThan(0);
     expect(combine(r, query, query.filters).some((t) => t.depart === day && t.stay)).toBe(true);
     expect(await priceStaysFor(r, query, flights, settings, src)).toBe(0);
+  });
+});
+
+describe("alertas de precio", () => {
+  const target = { price: 500, currency: "USD" };
+  it("avisa al bajar de la alerta y no repite si no baja mas", () => {
+    expect(alertFor(target, null, 520, "USD")).toEqual({ send: false, notified: null });
+    expect(alertFor(target, null, 480, "USD")).toEqual({ send: true, notified: 480 });
+    expect(alertFor(target, 480, 480, "USD")).toEqual({ send: false, notified: 480 });
+    expect(alertFor(target, 480, 450, "USD")).toEqual({ send: true, notified: 450 });
+  });
+
+  it("si vuelve a subir, la proxima baja avisa de nuevo", () => {
+    expect(alertFor(target, 450, 510, "USD")).toEqual({ send: false, notified: null });
+    expect(alertFor(target, null, 490, "USD").send).toBe(true);
+  });
+
+  it("la tendencia va del mas viejo al mas nuevo, lo caro arriba", () => {
+    const w = { id: "w", query: q(), created: 0, target: null, notified: null, history: [100, 300, 200].map((total, at) => ({ at, total, currency: "USD" })) };
+    expect(sparkline(w, 100, 24)).toBe("0,22 50,2 100,12");
+    expect(sparkline({ ...w, history: w.history.slice(0, 1) }, 100, 24)).toBe("");
+  });
+
+  it("sin alerta o en otra moneda no avisa", () => {
+    expect(alertFor(null, null, 1, "USD").send).toBe(false);
+    expect(alertFor(target, null, 100, "ARS").send).toBe(false);
   });
 });
